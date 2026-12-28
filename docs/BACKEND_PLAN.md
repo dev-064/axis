@@ -4,11 +4,11 @@
 |---|---|
 | Product | Axis — single-user 2027 goals dashboard |
 | Document | Backend build plan (v1) |
-| Date | 2026-12-27 |
+| Date | 2026-12-27 (revised 2026-12-28) |
 | Source of truth | `docs/PRD.md` (v1.2) |
 | Companion | `docs/FRONTEND_PLAN.md` |
 | Stack | Next.js App Router + Supabase Postgres/Auth, deployed on Vercel |
-| Status | Ready to build once §17 inputs are supplied |
+| Status | Implemented 2026-12-28; see `README.md` and `docs/RUNBOOK.md` |
 
 This plan turns the PRD into an ordered backend build. It does not restate the PRD; it adds the decisions, file layout, SQL objects, algorithms, guards, tests and inputs the PRD leaves implicit. Where this plan and the PRD disagree, the PRD wins and this file is corrected.
 
@@ -44,7 +44,7 @@ This plan turns the PRD into an ordered backend build. It does not restate the P
 └──────────────┬───────────────┘
                │ HTTPS, session cookie
 ┌──────────────▼───────────────────────────────────────────────┐
-│ Next.js on Vercel (region bom1)                              │
+│ Next.js on Vercel (region dub1)                              │
 │                                                              │
 │ app/**/page.tsx      server components → typed query layer     │
 │ app/**/actions.ts    server actions (Zod → SQL/RPC → revalidate)│
@@ -55,8 +55,8 @@ This plan turns the PRD into an ordered backend build. It does not restate the P
 └───────┬──────────────────────────────────────┬───────────────┘
         │ supabase-js (user JWT, RLS)          │ service role (routes only)
 ┌───────▼──────────────────────────────────────▼───────────────┐
-│ Supabase (ap-south-1)                                         │
-│ Postgres 15+ · Auth · Vault · pg_cron + pg_net               │
+│ Supabase (eu-west-1)                                          │
+│ Postgres 17.12 · Auth · Vault · pg_cron + pg_net              │
 │ tables · views · SQL functions · RLS · storage (unused v1)    │
 └──────────────────────────────────────────────────────────────┘
         ▲                                      ▲
@@ -80,7 +80,7 @@ Rules that hold everywhere:
 |---|---|---|
 | Runtime | Node.js 22 LTS, Next.js App Router (current stable at scaffold, expected 16.x) | RSC removes client fetch waterfalls; one deploy target |
 | Language | TypeScript, `strict: true`, `noUncheckedIndexedAccess: true` | Parser and date bugs are the main risk; the compiler helps |
-| Database | Supabase Postgres 15+, region `ap-south-1` | Free tier, RLS, Vault, pg_cron in one vendor |
+| Database | Supabase Postgres 17.12, region `eu-west-1` | Free tier, RLS, Vault, pg_cron in one vendor; region chosen by owner |
 | DB access | `@supabase/supabase-js` with generated `Database` types; SQL views/functions for analytics | No ORM; complex math lives in SQL or one TS module, never both |
 | Auth | Supabase Auth magic link; one email in `app_owner` | No password to leak or forget |
 | Validation | Zod schemas in `lib/schemas/*`, shared by actions and tests | One definition per payload |
@@ -91,7 +91,7 @@ Rules that hold everywhere:
 | Lint/format | ESLint (next config) + Prettier | Boring |
 | Tests | Vitest (unit + DB), Playwright (critical flows) | Fits Next; no extra runner |
 | CI | GitHub Actions: install, lint, typecheck, test, build | R14 mitigation |
-| Hosting | Vercel Hobby, region `bom1` | Co-located with Supabase Mumbai; ₹0 |
+| Hosting | Vercel Hobby, region `dub1` | Co-located with Supabase eu-west-1 (Dublin↔Ireland); ₹0 |
 
 **Explicitly not installed:** Prisma/Drizzle, tRPC, Zustand/Redux, TanStack Query, Redis, BullMQ, XState, Elasticsearch, Sentry, any analytics SDK. For one user these are cost without benefit.
 
@@ -244,6 +244,7 @@ Views are created `with (security_invoker = true)` so they do not become an RLS 
 
 **Auth flow**
 
+0. **Bootstrap once (B0):** create the single auth user for `divyanshujha112@gmail.com` with the admin API (`email_confirm: true`), then disable new signups in Supabase → Authentication → Providers → Email. The `app_owner` row carries the same email; RLS is the second gate. The project currently has 0 auth users, which is expected before bootstrap.
 1. `/login` posts an email to a server action that calls `signInWithOtp` only if the email equals `app_owner.email`; otherwise it returns the same "check your email" message (no account enumeration, even for one user).
 2. `/auth/callback` exchanges the code, sets cookies, redirects `/`.
 3. `middleware.ts` refreshes the session and redirects unauthenticated page requests to `/login`, preserving `next`.
@@ -499,7 +500,8 @@ Generate new Lyfta key → update `LYFTA_API_KEY` in Vercel → redeploy → pre
 
 | Control | Implementation |
 |---|---|
-| Secrets | `SUPABASE_SERVICE_ROLE_KEY`, `LYFTA_API_KEY`, `CSES_USER`, `CSES_PASS`, `CRON_SECRET` are server-only. No `NEXT_PUBLIC_` prefix except Supabase URL + anon key. |
+| Secrets | Live in `.env.local` (mode 600, gitignored); `.env.example` is the only committed env file. `.gitignore` blocks `.env` and `.env.*` except the example. Never commit values. |
+| Secrets (server-only) | `SUPABASE_SERVICE_ROLE_KEY`, `LYFTA_API_KEY`, `CSES_USERNAME`, `CSES_PASSWORD`, `CRON_SECRET` are server-only. No `NEXT_PUBLIC_` prefix except Supabase URL + anon key. |
 | Credential display | Settings shows username, key last 4, last sync; never the value |
 | CSES password | Env only; never in DB, never logged, never returned; not retained as a session between presses |
 | RLS | Enabled on every table; `is_owner()`; views `security_invoker`; anon role has no grants |
@@ -520,6 +522,7 @@ Generate new Lyfta key → update `LYFTA_API_KEY` in Vercel → redeploy → pre
 - Analytics that would fan out (SBD best e1RM, monthly spend by category, CSES section progress) are SQL views/functions in one query.
 - Cache reads with `unstable_cache` (or `'use cache'` if the pinned Next version supports it) keyed by `('home', localDate)`, tags: `home`, `fitness`, `habits`, `finance`, `cp`, `skills`. Writes call `revalidateTag` for the affected tags only.
 - Target TTFB < 400 ms; DB queries < 20 ms each at this data size.
+- Region reality: Supabase `eu-west-1` + Vercel `dub1` gives single-digit-ms DB round trips, but the India→Dublin hop is roughly 200 ms including connection setup (measured from this machine to Supabase Auth: median 212 ms over six requests). Four parallel queries therefore cost about one WAN round trip, leaving the 400 ms budget tight but workable. Static assets are CDN-served from India. If Hobby will not pin `dub1`, use the closest EU region (`lhr1` / `cdg1`); if p95 still exceeds the budget, recreate the Supabase project in `ap-south-1` rather than papering over it with caching.
 - No third-party call on any render path; integrations run only in routes/actions.
 - `next/image` unused (no content images). Fonts self-hosted, `display: swap`, subset latin.
 - Export streams; do not load every table into one string.
@@ -623,60 +626,65 @@ Hard sequencing per PRD: B1/B2 before B3. The nightly loop is the product.
 
 ## 16. Decisions to confirm
 
-These are the PRD's open decisions, with the plan's working assumption. Nothing below blocks B0.
+These were the PRD's open decisions. On 2026-12-28 you said **use the recommendations**, so all rows below are settled. D9 is added as an implementation decision and is also settled.
 
-| # | Question | Assumed | Effect if changed |
-|---|---|---|---|
-| D1 | Cron host | Supabase `pg_cron` + `pg_net` | Vercel cron is simpler but ±59 min; changes §9.5 only |
-| D2 | Auth | Supabase magic link, one email | Passkey/password changes B0 |
-| D4 | Core CSES sections for the soft gate | Introductory, Sorting & Searching, DP, Graphs, Range Queries, Trees | UI gate only |
-| D5 | Screenshots as proof | Link only, no storage | Adds bucket + signed URLs |
-| D6 | Manual run log | Yes, 10-second form | Removes `runs` UI and pace trend |
-| D8 | Historical targets | Point-in-time (`target_at`) | Changes every historical chart query |
-| **D9 (new)** | Same-day target correction | Update today's row if it was created today; otherwise insert a new dated row | Strict append-only means a typo needs tomorrow's date |
+**Resolution record**
+
+| # | Decision | Settled value |
+|---|---|---|
+| D1 | Cron host | Supabase `pg_cron` + `pg_net`, 06:30 IST |
+| D2 | Auth | Supabase magic link, allow-listed `divyanshujha112@gmail.com` |
+| D4 | Core CSES sections | Introductory, Sorting & Searching, DP, Graphs, Range Queries, Trees |
+| D5 | Proof screenshots | Link only, no storage bucket |
+| D6 | Manual run log | Yes, 10-second form |
+| D8 | Historical targets | Point-in-time via `target_at` |
+| D9 | Same-day target correction | Update today's row if created today; otherwise insert a new dated row |
+
+
 
 ---
 
-## 17. Inputs needed from you
+## 17. Inputs — status
 
-Give secrets by setting them in Vercel/Supabase yourself (or paste into the local `.env` once); do not send passwords or API keys in chat. Everything else can be a note or a file in `docs/`.
+Last updated 2026-12-28.
 
-### 17.1 Blocking inputs
+### 17.1 Supplied and verified
 
-| # | Input | Why | Format | Goes to | Blocks |
-|---|---|---|---|---|---|
-| 1 | Supabase project (or permission to create one) | DB, auth, cron | Org + region (`ap-south-1`) + project ref | `.env.local`, Vercel env | B0 |
-| 2 | Allow-listed email for magic link | Single-user auth | One email address | `app_owner` seed / env | B0 |
-| 3 | Vercel account + project name | Deploy | Account access or invite | Vercel | B0 |
-| 4 | Lyfta personal API key | Gym sync | Set `LYFTA_API_KEY` yourself; tell me only the last 4 | Vercel env | B3 |
-| 5 | CSES username + password | Manual solved-state sync | Set `CSES_USER`, `CSES_PASS` yourself; never paste the password | Vercel env | B5 |
-| 6 | Cron secret | Protect `/api/cron/lyfta` | Generate 32+ random bytes; set `CRON_SECRET` | Vercel + Supabase Vault | B3 |
-| 7 | Custom domain (optional) | Stable cron URL, install | Domain or "use vercel.app" | DNS | B3 (cron uses deployed URL) |
-| 8 | Cron time | When the daily sync runs | e.g. 06:30 IST (default) | `pg_cron` schedule | B3 |
+| Input | Status | Notes |
+|---|---|---|
+| Supabase project | Created and **verified** | Region `eu-west-1`; URL + publishable key + secret key present in `.env.local`; `/auth/v1/health` → 200; `/rest/v1/` with the secret key → 200; Postgres 17.12. |
+| Supabase CLI | Authenticated | CLI v3.8.0; `supabase projects list` shows `axis` as `ACTIVE_HEALTHY`, region `eu-west-1`. Project ref is derivable from the URL. |
+| Supabase auth user | Not created yet | 0 users, as expected. Bootstrap creates the allow-listed user once, then disables signups (§6). |
+| Allow-listed email | Supplied | `divyanshujha112@gmail.com` is the only auth identity. |
+| Lyfta key | Supplied and **verified live** | `GET /api/v1/me` → 200; `GET /api/v1/workouts?limit=1` → 200; account reports 350 workouts. |
+| CSES credentials | Supplied | `CSES_USERNAME` + `CSES_PASSWORD` present in `.env.local`; not exercised yet (one manual sync during B5 will verify). |
+| `CRON_SECRET` | Supplied | 32+ bytes in `.env.local`; reuse as the Vercel env var and Supabase Vault secret. |
+| Decisions | Resolved | See §16. |
+| Targets, opening balances, holdings | Deferred to the app | No values seeded; the UI and Settings → Targets own them. The three ledger accounts are seeded with ₹0. |
+| Habit registry | Start empty | No preset habits; full custom CRUD in the app. |
+| Skill tasks | Start empty | Refill banner appears from day one. |
+| Design direction | Approved | Night Instrument retained; reference translated, not copied (§1 of the frontend plan). |
 
-### 17.2 Data inputs (can arrive per module)
+### 17.2 Still needed (does not block scaffolding)
 
-| # | Input | Why | Format | Blocks |
-|---|---|---|---|---|
-| 9 | 2027 target values for all 13 metrics, plus `effective_from` | Tiles and pacing have no denominators otherwise | Table: metric, value, unit, start date, note | Home tiles / B1 (can start empty, then set in-app) |
-| 10 | Opening balances for Spends, Trip, Investments | Reconciliation baseline | Amount + as-of date per account | B4 |
-| 11 | Current holdings per Investments | Allocation bar + table | Name, asset class (equity_mf/fixed_income/gold/liquid), value, units, as-of date | B4 |
-| 12 | One sample CSV per bank profile, sensitive values changed | Column mapping + parser | Header row + 3–5 representative rows; profile name | B4 |
-| 13 | Habit registry | Nightly strip | Name, emoji, sort order (daily only) | B1 |
-| 14 | Initial skill tasks (or "start empty and refill") | Tonight's build block | Title, domain, tier, minutes, implementation_goal, reference_url | B2 |
-| 15 | Lyfta exercise names you use for SBD | Map variants to squat/bench/deadlift | Names or export after first sync | B3 |
-| 16 | CSES core sections confirmation (D4) | Stage 2 gate | Yes / custom list | B5 |
-| 17 | Backfill scope | Historical charts and CSES baseline | Lyfta years, past CSVs (months), past runs/habits (date ranges) | B3/B4 |
-| 18 | Timezone + currency formatting | Every date and ₹ value | Confirm `Asia/Kolkata`, Indian digit grouping (`1,50,000`) | B0 |
-| 19 | Demo/reset policy | Seed vs empty first run | "Empty" or "seed demo data" | B0 |
+| # | Input | Why | How to supply |
+|---|---|---|---|
+| 1 | Database password for remote migrations (only if `db push` prompts; the CLI token may already carry `database_write`) | Apply migrations and install `pg_cron` schedules | Enter it once at `supabase link`, or add `DATABASE_URL=<session-pooler URI>` to `.env.local` |
+| 2 | Vercel account/project | Deploy + cron URL | Invite me or create the project and tell me the name; needed at deploy, not at scaffold |
+| 3 | Custom domain (optional) | Stable cron/install URL | Say "use vercel.app" if none |
 
-### 17.3 Decisions
+The project ref is derived from `NEXT_PUBLIC_SUPABASE_URL`; no separate value is needed. Nothing blocks writing code and local UI against fixtures. DB migrations need item 1, deploy needs item 2.
 
-20. Answers to §16 (D1, D2, D4, D5, D6, D8, D9). A single "use your recommendations" is enough.
+### 17.3 Deliberately not seeding
+
+- No target values, opening balances, holdings, habits or skill tasks. First run is genuinely empty, and every empty state is a real screen, not a demo.
+- Seed only: `app_owner` (the email above), the three finance accounts (`Spends`, `Trip`, `Investments`, opening ₹0), and the `settings` row.
+- The first CSES sync seeds the ~400-problem registry; there is no separate seed file.
+- Exercise rows appear on the first Lyfta sync; `lift_key` mapping is then edited in Settings.
 
 ### 17.4 What I will not ask for
 
-- Your CSES password in chat, your Lyfta key in chat, card numbers, bank credentials, or any secret in a screenshot. Set them in the environment.
+- Your CSES password in chat, your Lyfta key in chat, the Supabase service key in chat, card numbers, bank credentials, or any secret in a screenshot. Set them in `.env.local` / Vercel.
 - A production database dump before the schema exists. Migrations create the shape; data arrives after.
 
 ---

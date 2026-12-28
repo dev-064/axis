@@ -4,12 +4,12 @@
 |---|---|
 | Product | Axis — single-user 2027 goals dashboard (PWA) |
 | Document | Frontend + interface design plan (v1) |
-| Date | 2026-12-27 |
+| Date | 2026-12-27 (revised 2026-12-28) |
 | Source of truth | `docs/PRD.md` (v1.2) |
 | Companion | `docs/BACKEND_PLAN.md` |
 | Design skills applied | `better-interface`, `better-layout`, `better-colors`, `better-ui`, `better-motion`, `better-typography`, `better-accessibility`, `frontend-design` |
 | Aesthetic | **Night Instrument** — dark-first, hairline-precise, warm amber signal, mono numerals, zero decoration |
-| Status | Ready to build once §15 inputs are supplied |
+| Status | Implemented 2026-12-28; see `README.md` |
 
 The interface has one job: answer "what matters today" in under ten seconds, at 23:00, one-handed, in a dark room. Everything below serves that. If a detail does not help the nightly loop or the Sunday review, it is cut.
 
@@ -36,6 +36,24 @@ Axis is an instrument panel, not an app. It should feel calibrated: a small numb
 - No light-mode-afterthought: light is tuned, but dark is the primary design.
 
 **The signature detail.** On desktop, a 1px vertical rule runs down the left gutter of the home content, with a short tick at each block boundary and one 4px amber dot marking "now". It costs one pseudo-element, reads as an instrument scale, and is the thing the interface is remembered by. Hidden below 1024px.
+
+### 1.1 Reference translation (2026-12-28)
+
+Two references were reviewed. Neither is copied; each contributes one thing.
+
+**Apple.com at 1440px.** 44px global nav, 56px/600 hero heading, 40px section headings, full-bleed product bands alternating light and dark, enormous whitespace, one focal object per section, one filled CTA and one outline CTA. What transfers is **scale and restraint**: one oversized statement per screen, full-bleed bands instead of boxes, and hierarchy from size and space rather than decoration. A 56px hero is wrong for a daily instrument; 32px is the app's equivalent of that scale.
+
+**`docs/2026-12-28-201416_hyprshot.png` (sales dashboard).** A 56px icon rail, top search, four KPI cards with the first highlighted, sparklines and donut charts, neon lime and purple, soft glows, nested rounded cards. What transfers is **the command-center rhythm**: compact icon rail, a KPI row you can scan in one pass, big numerals, sparklines, a clear active nav state. What is rejected: neon lime/purple, glows, gradients, rainbow charts, a search bar as the loudest element, and a card around every idea.
+
+**What changes in this plan because of the references**
+
+- The pulse area becomes a **flat four-cell rail with hairline dividers**, not four floating cards. Same data, one less layer of chrome.
+- Tonight becomes a **full-bleed band** on mobile and a hairline-bounded band on desktop, with a 32px title. It is the only place on Home with a filled primary button.
+- Page title rises to 32/36; section titles stay 17; metrics stay 40. One large statement, not five medium ones.
+- The icon-only sidebar at 1024–1279 is confirmed by the reference's 56px rail.
+- The amber accent stays. The reference's lime is a different product's identity, and lime would collide with the success hue.
+
+The result is Apple's spacing discipline applied to an instrument panel, with the reference's scanability and none of its neon.
 
 ---
 
@@ -119,7 +137,7 @@ Rules:
 | Role | Family | Size / line | Weight | Tracking |
 |---|---|---|---|---|
 | Date line (signature) | Instrument Serif Italic | 28 / 30 | 400 | -0.01em |
-| Page title | Instrument Sans | 28 / 32 | 550 | -0.02em |
+| Page title | Instrument Sans | 32 / 36 | 550 | -0.02em |
 | Section title | Instrument Sans | 17 / 22 | 550 | -0.01em |
 | Body | Instrument Sans | 15 / 22 | 420 | 0 |
 | Label (buttons, fields) | Instrument Sans | 13 / 18 | 550 | 0.01em |
@@ -188,10 +206,10 @@ No spring is required in CSS; if Motion is installed, the sheet uses `{ type: "s
 
 Mobile (top to bottom, matching F0):
 
-1. Training strip — full-bleed surface, 64px.
-2. Tonight's build — the one hero, 160–200px.
+1. Training strip — full-bleed, 64px, no radius, hairline bottom.
+2. Tonight's build — full-bleed band, 180–220px, 32px title, one filled `Open`.
 3. Habit strip — wrapped chips.
-4. Pulse — 2×2 tiles (4-up only ≥ 768).
+4. Pulse rail — 2×2 flat cells divided by hairlines (4-up only ≥ 768).
 5. Footer meta: last sync, date.
 
 Desktop 12-col:
@@ -200,16 +218,16 @@ Desktop 12-col:
 ┌──────────────────────────────────────────────────────────────┐
 │ Today · Sun 27 Dec                            synced 06:31   │  top bar
 ├──────────────────────────────────────────────────────────────┤
-│ TRAINING   Gym Upper · synced match ✅                        │  strip, 64px
+│ TRAINING   Gym Upper · synced match ✅                        │  full-bleed strip, 64px
 ├───────────────────────────────────┬──────────────────────────┤
-│ TONIGHT'S BUILD (7 cols)          │ HABITS (5 cols)          │
-│ title, chips, Open · Swap         │ chips + streaks          │
+│ TONIGHT'S BUILD (7 cols)          │ HABITS (5 cols)          │  hairline-bounded bands
+│ 32px title, chips, Open · Swap    │ chips + streaks          │
 ├───────────────────────────────────┴──────────────────────────┤
-│ SBD        RUNNING       SPEND        CSES                    │  4 tiles
+│ SBD        │ RUNNING      │ SPEND       │ CSES              │  flat pulse rail
 └──────────────────────────────────────────────────────────────┘
 ```
 
-The vertical axis rule sits at the left gutter: 1px `--border`, ticks 8px wide at each block start, one 4px `--accent` dot aligned to the training strip.
+The vertical axis rule sits at the left gutter: 1px `--border`, ticks 8px wide at each block start, one 4px `--accent` dot aligned to the training strip. The pulse rail is one surface split by vertical hairlines, not four cards; on mobile it becomes 2×2 with one horizontal hairline.
 
 **One primary action per view.** Home: `Open` (tonight's task). Fitness planner: `Plan next week`. Import wizard: `Commit`. Skills proof: `Complete`. Everything else is secondary or ghost.
 
@@ -243,9 +261,9 @@ Build primitives first, then domain components. Each has one owner file; no vari
 | Component | Notes |
 |---|---|
 | `TrainingStrip` | Eyebrow `TODAY`, slot name 17/22 550, status with icon + word (`Match`, `Planned`, `Unplanned`, `Rest`, `Not planned`), link to planner. |
-| `TonightCard` | The hero. Domain dot + chip, tier `T2`, minutes `90 min`, title 24/28 550, `implementation_goal` 15/22 text-2 (2-line clamp with "more"), actions Open (primary) + Swap 45m (secondary). Swapped count `swapped 2×` in meta, mono. |
+| `TonightBand` | The hero, a full-bleed band with hairline top/bottom (no radius on mobile; hairline-bounded band on desktop). Domain dot + chip, tier `T2`, minutes `90 min`, title 32/36 550, `implementation_goal` 15/22 text-2 (2-line clamp with "more"), actions Open (the page's only filled primary) + Swap 45m (secondary). Swapped count `swapped 2×` in meta, mono. |
 | `HabitChip` | min-height 44, radius 12, padding 12; emoji 16 + name 13/18 + streak mono 12. States: `unset` (surface, hairline, ○), `done` (success 12% fill, success icon ✓), `missed` (danger 10% fill, ✕), `skipped` (transparent, dashed border, →). Single tap cycles; optimistic; `aria-live="polite"` announces `Water marked done, streak 6`. |
-| `PulseTile` | Surface, radius 14, padding 16. Eyebrow metric label, metric L value, target line `of 70 kg`, 4px bar with 1px expected-pace tick, delta line (`ahead 3 days`, `behind ₹4,200`), pen icon button. Missing target → `Set target` CTA, empty bar omitted (never a bar without a denominator). |
+| `PulseRail` / `PulseTile` | One surface split by 1px dividers, no gaps, no individual card radii; 4 cells ≥ 768, 2×2 below. Each cell pads 16 (mobile) / 20 (desktop): eyebrow metric label, metric L value, target line `of 70 kg`, 4px bar with 1px expected-pace tick, delta line (`ahead 3 days`, `behind ₹4,200`), pen icon button. Missing target → `Set target` CTA, empty bar omitted (never a bar without a denominator). |
 | `ProgressBar` | Height 4, radius 2, track `--raised`; fill accent; ceiling mode inverts and turns danger past 100%; expected marker 1×8px `--text-2`; `role="progressbar"` with values. |
 | `Sparkline` | 12-week SVG polyline 1.5px accent, last point 3px dot; no axes; `aria-label` with first/last/best. |
 | `StackedBar` | 100% horizontal, 8px height, 2px gap, segments alternate lightness + dot keys; legend below with name, value, %. |
@@ -268,10 +286,10 @@ Build primitives first, then domain components. Each has one owner file; no vari
 
 1. **Training slot (F0.1).** Resolve `plan_slots` for the local week/day, join today's workouts and runs. States: `Match` (✅ + word), `Planned` (⏳ + `Planned, not done`), `Unplanned` (⚠ + `Unplanned session`), `Rest`, `Not planned` (`—` + `Plan this week` link). Match/Unplanned shows the session title; tap → `/fitness`.
 2. **Tonight (F0.2).** One active task. If none: `Nothing active.` + first queued task preview + `Select` primary. If queue empty: `Queue empty` + `Refill` → `/skills/queue`. Swap demotes and promotes in one action; toast `Swapped to <title> · 1× tonight`. Do not show the queue here.
-3. **Habits (F0.3).** All active habits as chips, wrapped, no scroll. Tap cycles `unset → done → missed → skipped → unset`; optimistic with revert + toast on failure. Streak inline. Link `All habits` in the block header.
-4. **Pulse (F0.4).** Four tiles: SBD (three mini bars), Running (weekly km + 10K/HM proximity), Spend (month-to-date vs cap, elapsed-month pace line), CSES (solved / total + sections). Every denominator from `current_targets`; missing → `Set target`. Pen deep-links to Settings → Targets with that metric focused.
+3. **Habits (F0.3).** All active habits as chips, wrapped, no scroll. Tap cycles `unset → done → missed → skipped → unset`; optimistic with revert + toast on failure. Streak inline. Link `All habits` in the block header. With zero habits: `No habits yet.` + `Add habit` (the nightly strip is the fastest creation path; the full editor lives at `/habits`).
+4. **Pulse (F0.4).** One flat four-cell rail: SBD (three mini bars), Running (weekly km + 10K/HM proximity), Spend (month-to-date vs cap, elapsed-month pace line), CSES (solved / total + sections). Every denominator from `current_targets`; missing → `Set target`. Pen deep-links to Settings → Targets with that metric focused.
 
-**Empty day 1:** all four blocks render with real empty states, no errors: `No plan this week`, `Nothing active`, habit chips still tappable (they come from the registry), `Set target` on every tile.
+**Empty day 1:** all four blocks render with real empty states, no errors: `No plan this week`, `Nothing active`, `No habits yet` + `Add habit`, and `Set target` on every pulse cell. No placeholder habits, no invented numbers, no demo data.
 
 **Interaction budget:** a habit tap is 1 gesture, 1 request, no navigation. Tonight → Open is 1 tap.
 
@@ -296,7 +314,8 @@ Build primitives first, then domain components. Each has one owner file; no vari
 
 ### 6.4 Habits `/habits`, `/habits/[id]`
 
-- Registry: active list with drag-free reorder (up/down buttons), edit sheet (name, emoji, order), pause/archive with confirm; archived collapsed at the bottom and still queryable.
+- Registry: starts empty. Empty state `No habits yet. Add the first one.` + `Add habit`. Editor: name (2–40 chars), any single emoji, sort order, state (`active` / `paused` / `archived`); reorder with up/down buttons (no drag), pause/archive with confirm, restore from the archive list. Archived habits keep their history and disappear from the strip.
+- **Custom means no preset library**, not an infinite schema: free name, free emoji, free order, pause/archive. v1 deliberately keeps `cadence = daily`; weekly schedules, per-habit colors and reminders are out (the first adds recurrence math, the second breaks the one-accent system, the third adds a scheduler).
 - Detail: 53-week heatmap, current/longest streak, adherence 30d, backfill calendar for the last 365 days (tap a day → status picker). Backfill recomputes streaks; the UI never caches a streak client-side.
 - Home strip stays today-only. Backfill lives here, behind one link.
 
@@ -337,7 +356,7 @@ Build primitives first, then domain components. Each has one owner file; no vari
 
 | State | Rule |
 |---|---|
-| Loading | Per-block skeleton, static, no shimmer. Content never shifts after load (reserve heights: strip 64, tonight 180, tile 128). |
+| Loading | Per-block skeleton, static, no shimmer. Content never shifts after load (reserve heights: strip 64, tonight 180, pulse cell 128). |
 | Empty | Real sentence + one action. No illustrations, no fake data. |
 | Error | `InlineError` names what failed and what stayed intact: `Sync failed — CSES login was rejected. Nothing changed.` + Retry. |
 | Offline | Slim banner under the header: `Offline — showing your last saved view.` Writes fail with a toast; no queue, no silent success. |
@@ -455,7 +474,7 @@ app/
 components/
   primitives/  button, icon-button, field, select, dialog, sheet, toast,
                tabs, switch, chip, tooltip, skeleton, empty-state, table
-  domain/      training-strip, tonight-card, habit-chip, pulse-tile,
+  domain/      training-strip, tonight-band, habit-chip, pulse-rail,
                progress-bar, sparkline, stacked-bar, ledger-card, heatmap,
                slot-grid, quick-run-form, proof-form, sync-button, target-row
   charts/      bars.tsx, sparkline.tsx (SVG only)
@@ -503,7 +522,7 @@ Frontend can build against typed DTO fixtures from day one, then swap the data l
 | States | Empty, loading, error, offline, stale, optimistic revert, destructive confirm |
 | Motion | Full, reduced; 0.1× replay of sheet/chip/sync |
 | Data edge | 0 targets, 0 habits, 0 tasks, 400 CSES problems, 63-row CSV, 5000-row cap, long titles/URLs, ₹1,50,000 |
-| Devices | Primary Android Chrome, iPhone Safari (read-mostly), laptop Chrome/Firefox/Safari |
+| Devices | Android Chrome (primary), laptop Chrome/Firefox/Safari; iPhone optional, not a test gate |
 | A11y | Focus order, names, aria-live, contrast pairs, 44px targets, keyboard planner |
 | Perf | Route JS budget, LCP, font swap CLS, Lighthouse |
 
@@ -513,64 +532,58 @@ Frontend can build against typed DTO fixtures from day one, then swap the data l
 - No control below 44px; no focus ring removed; no colour-only status.
 - Motion matches §8 exactly and respects reduced motion.
 - Home actionable in < 10s and nightly check-in < 30s, measured with a stopwatch on a real phone.
-- PWA installs on Android; iOS add-to-home-screen works; offline read shows the last view.
+- PWA installs on Android; offline read shows the last view.
 - Bundle budgets met; Lighthouse targets met.
 - Zero HIGH findings from a `better-interface` pass before launch.
 
 ---
 
-## 15. Inputs needed from you
+## 15. Inputs — status
 
-Design can start with defaults; these inputs remove guesswork. Answer in a note, not in chat secrets.
+Last updated 2026-12-28.
 
-### 15.1 Design sign-off
+### 15.1 Resolved
 
-| # | Input | Default if you say nothing |
+| Input | Status |
+|---|---|
+| Design direction | **Night Instrument retained**, refined with Apple's scale/whitespace and the reference's command-center rhythm (§1.1). |
+| Fonts | Instrument Sans / IBM Plex Mono / Instrument Serif Italic approved by "keep the design". |
+| Theme | Follow system; dark is the primary design. |
+| Motion | Minimal, exactly as §8. |
+| Density | Comfortable: 44px rows, 16px gutters, generous block spacing. |
+| Email | `divyanshujha112@gmail.com` for the single magic-link identity. |
+| Decisions | All PRD decisions resolved with the recommendations (§16 of the backend plan). |
+| Targets | Start empty; set in **Settings → Targets**. Every tile renders `Set target` until then. |
+| Opening balances / holdings | Start empty; recorded in-app. The three ledgers exist at ₹0. |
+| Habit registry | Starts empty; custom name/emoji/order/state, no presets (§6.4). |
+| Skill tasks | Starts empty; refill banner from day one. |
+| References | Dashboard screenshot at `docs/2026-12-28-201416_hyprshot.png` and Apple.com reviewed; neither copied. No further screenshots needed. |
+
+### 15.2 Still useful (non-blocking)
+
+| # | Input | Default if absent |
 |---|---|---|
-| 1 | Approve **Night Instrument**: warm near-black, amber accent, hairlines, no cards-on-cards, mono numerals | Assumed approved |
-| 2 | Approve fonts: **Instrument Sans** (UI), **IBM Plex Mono** (numbers), **Instrument Serif Italic** (date + empty states only) | Assumed approved; swap before F0 if not |
-| 3 | Logo / app icon: provide an SVG, or approve a generated mark — near-black square, thin amber vertical axis, one amber dot | Generated mark |
-| 4 | Theme default: follow system (dark on your phone) vs force dark | Follow system |
-| 5 | Motion level: minimal (spec above) vs slightly more expressive | Minimal |
-| 6 | Do you want light mode at all, or dark-only to cut a theme? | Light mode kept, dark primary |
-| 7 | Desktop density: comfortable (44px rows) vs compact (36px rows) | Comfortable |
-| 8 | Any colour-vision, motion-sensitivity, or text-size needs | None assumed |
+| 1 | Primary phone model + browser | Test on Android Chrome 390px; iPhone is not a v1 test gate |
+| 2 | App icon: approve the generated mark or supply an SVG | Generated mark: near-black square, 1px amber axis, one amber dot |
+| 3 | Light mode: keep it or cut it | Kept, dark primary |
+| 4 | Tone: 3 phrases you like / 3 you hate | Terse, factual, second person (§10) |
+| 5 | One real bank CSV header per profile (anonymized) | Generic profile until import day |
 
-### 15.2 Content and data that appears in the UI
+### 15.3 Defaults that will be used unless you say otherwise
 
-| # | Input | Where it shows | Default |
-|---|---|---|---|
-| 9 | Habit names + emoji + order | Home strip, habits page | 5 placeholder habits |
-| 10 | The 13 target values + start dates | Every tile, bar, ledger | `Set target` empty states |
-| 11 | Ledger names and opening balances | Finance cards | Spends / Trip / Investments, ₹0 |
-| 12 | Holdings list (name, class, value, units) | Allocation bar + table | Empty |
-| 13 | Initial skill tasks (5/track) or "start empty" | Tonight + queue | Empty + refill banner |
-| 14 | Bank CSV profile names + one sample header per bank | Import mapping | Generic profile |
-| 15 | CSES core sections for the soft gate | CP stage notice | Introductory, Sorting, DP, Graphs, Range Queries, Trees |
-| 16 | Tone samples: 3 phrases you like / 3 you hate from other apps | All copy | Terse, factual |
-| 17 | Confirm ₹ Indian grouping (`1,50,000`) and date style (`Sun 27 Dec`) | Everywhere | As specified |
+- Page title 32/36, Tonight title 32/36, metric XL 40/44, body 15/22.
+- Pulse is a flat four-cell rail, not four cards.
+- Tonight is a full-bleed band with the only filled primary action on Home.
+- App icon is the generated axis mark; no illustration set.
+- Theme follows the system, with an explicit System / Dark / Light override in More.
+- Desktop density is comfortable, not compact.
 
-### 15.3 References
-
-| # | Input | Why |
-|---|---|---|
-| 18 | Up to 3 screenshots or links of interfaces you find "sleek" | Calibrates density and restraint, not copied |
-| 19 | A phone screenshot of your current gym/notes app, if you want continuity | Preserves familiar labels |
-| 20 | Primary phone model + browser, and whether an iPhone is in play | Determines safe areas, install flow and test matrix |
-
-### 15.4 Decisions already fixed by the PRD (no input needed unless you disagree)
-
-- Home has exactly four blocks in the order training → tonight → habits → pulse.
-- One active task; no queue on Home.
-- Bottom nav 4 items below 1024; sidebar above.
-- 44px targets, dark-first, WCAG AA, no analytics, no third-party scripts.
-- No chart library, no UI kit, no page transitions.
-
-### 15.5 What I will not ask for
+### 15.4 What I will not ask for
 
 - Figma files, a brand book, or a component library. The tokens above are the brand.
 - Screenshots of secrets, bank credentials, or your CSES password.
 - Copy approval line-by-line; the voice rules in §10 are the contract.
+- More design references; the direction is settled.
 
 ---
 
