@@ -26,7 +26,9 @@ export function ProofForm({ taskId }: { taskId: string }) {
         <span className="label">Go deeper (optional)</span>
         <input className="input" name="go_deeper_tag" maxLength={120} placeholder="One concept to revisit" />
       </label>
-      <button className="btn btn-primary btn-lg" disabled={pending || !valid}>{pending ? 'Completing…' : 'Complete build'}</button>
+      <div className="row" style={{ marginTop: 2 }}>
+        <button className="btn btn-primary" disabled={pending || !valid}>{pending ? 'Completing…' : 'Complete build'}</button>
+      </div>
       {state.message ? <p className={state.ok ? 'toast-inline' : 'form-error'} role="status">{state.message}</p> : null}
     </form>
   )

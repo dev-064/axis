@@ -62,6 +62,7 @@ export function Shell({
 
   const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.startsWith(href)
   const mobileActive = (href: string) => href === '/' ? pathname === '/' : pathname.startsWith(href)
+  const section = mainNav.find((n) => n.href === '/' ? pathname === '/' : pathname.startsWith(n.href))?.label ?? 'Axis'
 
   return (
     <div className="shell">
@@ -73,6 +74,7 @@ export function Shell({
             <ChevronLeft size={16} style={{ transform: collapsed ? 'rotate(180deg)' : undefined }} />
           </button>
         </div>
+        <div className="side-year mono">2027 / personal</div>
         <nav className="nav" aria-label="Primary">
           {mainNav.map((item) => (
             <Link key={item.href} href={item.href} className="nav-link" aria-current={isActive(item.href) ? 'page' : undefined} title={item.label}>
@@ -89,12 +91,15 @@ export function Shell({
 
       <div className="main">
         <header className="topbar">
-          <div className="row" style={{ minWidth: 0 }}>
-            <span className="topbar-date truncate">{dateLine}</span>
+          <div className="topbar-context">
+            <span className="topbar-word">Axis</span>
+            <span className="topbar-slash" aria-hidden>/</span>
+            <span className="topbar-section">{section}</span>
           </div>
           <div className="topbar-right">
+            <span className="topbar-date mono">{dateLine}</span>
             <span className={`sync-dot ${syncState === 'ok' ? '' : syncState}`} aria-hidden />
-            <span className="small muted" title="Last successful Lyfta sync">{syncLabel}</span>
+            <span className="small muted topbar-sync" title="Last successful Lyfta sync">{syncLabel}</span>
             <Link href="/settings" className="icon-btn" aria-label="Settings">
               <Settings aria-hidden />
             </Link>

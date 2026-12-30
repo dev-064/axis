@@ -22,7 +22,14 @@ export default async function FitnessPage() {
   const runDays = new Set(fitness.runs.map((r) => r.local_date))
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   const planned = [...plan.values()].filter((s) => s !== 'rest').length
-  const done = weekDays.filter((d) => workoutDays.has(d) || runDays.has(d)).length
+  const done = weekDays.filter((d) => {
+    const slot = plan.get(dayOfWeek(d))
+    return slot && slot !== 'rest' && (workoutDays.has(d) || runDays.has(d))
+  }).length
+  const unplanned = weekDays.filter((d) => {
+    const slot = plan.get(dayOfWeek(d))
+    return (!slot || slot === 'rest') && (workoutDays.has(d) || runDays.has(d))
+  }).length
 
   const weeks = Array.from({ length: 12 }, (_, i) => addDays(weekStart, (i - 11) * 7))
 
@@ -47,13 +54,13 @@ export default async function FitnessPage() {
         </div>
       ) : null}
 
-      <div className="grid-3">
+      <div className="lift-rail">
         {(['squat', 'bench', 'deadlift'] as const).map((lift) => {
           const value = fitness.best.get(lift) ?? null
           const target = targets[`${lift}_e1rm_kg`] ?? null
           const spark = weeks.map((w) => fitness.weekly.get(lift)?.get(w) ?? 0).filter((n) => n > 0)
           return (
-            <section key={lift} className="card">
+            <section key={lift} className="lift-cell">
               <div className="row-between"><span className="metric-label">{liftLabels[lift]}</span><span className="small muted">{target ? `of ${kg(target)}` : 'No target'}</span></div>
               <div className="metric-l" style={{ marginTop: 10 }}>{kg(value)}</div>
               <div style={{ marginTop: 10 }}>{target ? <ProgressBar pct={(value ?? 0) / target} label={`${lift} e1RM progress`} /> : <Link className="small muted" href={`/settings#${lift}_e1rm_kg`}>Set target</Link>}</div>
@@ -77,7 +84,7 @@ export default async function FitnessPage() {
           </div>
         </section>
         <section className="card">
-          <div className="row-between"><span className="metric-label">Planned vs actual</span><span className="small muted">{done} of {planned || 0} planned</span></div>
+          <div className="row-between"><span className="metric-label">Planned vs actual</span><span className="small muted">{planned} planned · {done} matched{unplanned ? ` · ${unplanned} unplanned` : ''}</span></div>
           <div className="list" style={{ marginTop: 8 }}>
             {weekDays.map((date) => {
               const slot = plan.get(dayOfWeek(date)) ?? null

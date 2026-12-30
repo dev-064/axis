@@ -30,9 +30,9 @@ export default async function FinancePage() {
         <Link className="btn btn-primary" href="/finance/import"><FileUp size={15} aria-hidden /> Import CSV</Link>
       </header>
 
-      <div className="grid-3">
+      <div className="ledger-rail">
         {accounts.map((a) => (
-          <section key={a.id} className="card">
+          <section key={a.id} className="ledger-cell">
             <div className="row-between"><span className="metric-label">{a.name}</span>{a.drift ? <span className="tag danger"><CircleAlert size={11} aria-hidden /> Drift {money(Math.abs(a.drift))}</span> : null}</div>
             <div className="metric-l" style={{ marginTop: 10 }}>{a.balance === null ? 'No balance' : money(a.balance)}</div>
             <div className="row small muted" style={{ marginTop: 4 }}>

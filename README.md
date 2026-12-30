@@ -16,6 +16,8 @@ Built from `docs/PRD.md` with the plans in `docs/BACKEND_PLAN.md` and `docs/FRON
 
 Stack: Next.js 16 App Router, React 19, TypeScript strict, Tailwind 4 tokens, Supabase Postgres 17/Auth, self-hosted fonts, no chart or UI kit.
 
+Design direction: `docs/DESIGN.md` (Datum).
+
 ## Local setup
 
 ```bash
