@@ -731,3 +731,195 @@ body { font-size: 14px; line-height: 21px; font-weight: 430; }
   .ledger-rail, .lift-rail { grid-template-columns: 1fr; }
   .ledger-cell + .ledger-cell, .lift-cell + .lift-cell { border-left: 0; border-top: 1px solid var(--border); }
 }
+
+
+/* ============================================================
+   Aurora — vibrant field under liquid-glass structure
+   ============================================================ */
+
+:root {
+  --bg: #040b09;
+  --surface: #0a1712;
+  --raised: #12251d;
+  --border: #244238;
+  --border-strong: #6e9987;
+  --text: #f8f3e8;
+  --text-2: #c6d1c5;
+  --muted: #8fa397;
+  --accent: #ffb347;
+  --accent-fg: #1b1004;
+  --success: #5fe3b1;
+  --danger: #ff7c68;
+  --info: #6fb6ff;
+  --tone-amber: #ffb347;
+  --tone-coral: #ff7c68;
+  --tone-teal: #5fe3b1;
+  --tone-blue: #6fb6ff;
+  --tone-lime: #c5e86c;
+  --tone-rose: #ff9fba;
+  --glass-bg: rgba(7, 21, 17, .52);
+  --glass-border: rgba(255, 255, 255, .16);
+  --glass-hi: rgba(255, 255, 255, .20);
+  --glass-shadow: 0 24px 60px -24px rgba(0, 0, 0, .78), inset 0 1px 0 rgba(255, 255, 255, .18);
+  --chrome-bg: rgba(4, 12, 9, .48);
+  --chrome-border: rgba(255, 255, 255, .10);
+  --orb-a: #0c806c;
+  --orb-b: #c2701e;
+  --orb-c: #a83e56;
+}
+[data-theme="light"] {
+  --bg: #edf5ee;
+  --surface: #fffef9;
+  --raised: #e6f0e7;
+  --border: #cbdcd2;
+  --border-strong: #789183;
+  --text: #102018;
+  --text-2: #43574b;
+  --muted: #5f7367;
+  --accent: #a85a00;
+  --accent-fg: #fffaf0;
+  --success: #087a55;
+  --danger: #c23b32;
+  --info: #1d5f93;
+  --tone-amber: #b46600;
+  --tone-coral: #c23b32;
+  --tone-teal: #087a55;
+  --tone-blue: #1d5f93;
+  --tone-lime: #577d00;
+  --tone-rose: #a63c62;
+  --glass-bg: rgba(255, 255, 255, .54);
+  --glass-border: rgba(16, 32, 24, .14);
+  --glass-hi: rgba(255, 255, 255, .92);
+  --glass-shadow: 0 20px 50px -24px rgba(26, 60, 42, .28), inset 0 1px 0 rgba(255, 255, 255, .9);
+  --chrome-bg: rgba(255, 253, 247, .58);
+  --chrome-border: rgba(16, 32, 24, .12);
+  --orb-a: #6fd6b9;
+  --orb-b: #ffc37a;
+  --orb-c: #ff8f9d;
+}
+
+html { background: var(--bg); }
+body { background: transparent; }
+.shell, body > main { position: relative; z-index: 1; }
+
+/* The field */
+.ambient {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(90% 70% at 50% -10%, color-mix(in oklab, var(--orb-a) 17%, transparent), transparent 70%),
+    var(--bg);
+}
+.ambient-orb {
+  position: absolute; border-radius: 50%; filter: blur(96px); opacity: .42;
+  mix-blend-mode: screen; will-change: transform;
+}
+.orb-a { width: 64vw; height: 64vw; min-width: 480px; min-height: 480px; left: -18vw; top: -24vh; background: var(--orb-a); animation: orb-a 34s var(--ease-out) infinite alternate; }
+.orb-b { width: 52vw; height: 52vw; min-width: 420px; min-height: 420px; right: -12vw; top: 4vh; background: var(--orb-b); opacity: .30; animation: orb-b 41s var(--ease-out) infinite alternate; }
+.orb-c { width: 46vw; height: 46vw; min-width: 360px; min-height: 360px; left: 28vw; bottom: -24vh; background: var(--orb-c); opacity: .25; animation: orb-c 47s var(--ease-out) infinite alternate; }
+[data-theme="light"] .ambient-orb { mix-blend-mode: multiply; opacity: .20; }
+.ambient-grain {
+  position: absolute; inset: 0; background-image: url("/textures/grain.png"); background-size: 180px 180px;
+  opacity: .035; mix-blend-mode: overlay;
+}
+@keyframes orb-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(9vw, 7vh, 0) scale(1.18); } }
+@keyframes orb-b { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-8vw, 11vh, 0) scale(.88); } }
+@keyframes orb-c { from { transform: translate3d(0, 0, 0) scale(.94); } to { transform: translate3d(-11vw, -7vh, 0) scale(1.12); } }
+
+/* Liquid glass structure */
+.sidebar {
+  background: var(--chrome-bg); border-right: 1px solid var(--chrome-border);
+  -webkit-backdrop-filter: blur(26px) saturate(1.3); backdrop-filter: blur(26px) saturate(1.3);
+}
+.topbar {
+  background: var(--chrome-bg); border-bottom: 1px solid var(--chrome-border);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3);
+}
+.tonight-panel, .pulse-panel, .habits-panel, .training-rail, .card, .card-flat, .table-wrap, .plan-day, .ledger-rail, .lift-rail, .empty {
+  background: linear-gradient(135deg, var(--glass-hi), transparent 42%), var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(26px) saturate(1.45); backdrop-filter: blur(26px) saturate(1.45);
+}
+.tonight-panel {
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in oklab, var(--tone-amber) 20%, transparent), transparent 58%),
+    linear-gradient(135deg, var(--glass-hi), transparent 44%), var(--glass-bg);
+}
+.pulse-panel {
+  background:
+    radial-gradient(120% 110% at 0% 100%, color-mix(in oklab, var(--tone-teal) 15%, transparent), transparent 62%),
+    linear-gradient(135deg, var(--glass-hi), transparent 46%), var(--glass-bg);
+}
+.habits-panel {
+  background:
+    radial-gradient(100% 120% at 100% 100%, color-mix(in oklab, var(--tone-coral) 12%, transparent), transparent 62%),
+    linear-gradient(135deg, var(--glass-hi), transparent 46%), var(--glass-bg);
+}
+.training-rail {
+  border-radius: 12px; padding: 10px 14px; border-top: 1px solid var(--glass-border); border-bottom: 1px solid var(--glass-border);
+}
+.habits-panel { border-radius: 14px; padding: 20px; border-top: 1px solid var(--glass-border); }
+.ledger-rail, .lift-rail { background: linear-gradient(135deg, var(--glass-hi), transparent 42%), var(--glass-bg); }
+.ledger-cell:first-child { background: color-mix(in oklab, var(--tone-teal) 7%, transparent); }
+
+/* A slow specular sweep on the one focal panel */
+.tonight-panel::after {
+  content: ""; position: absolute; inset: -40% -60%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.10) 50%, transparent 58%);
+  transform: translateX(-24%) rotate(0.01deg); animation: sheen 14s var(--ease-out) infinite;
+}
+@keyframes sheen { 0%, 62% { transform: translateX(-28%); opacity: 0; } 72% { opacity: .8; } 88%, 100% { transform: translateX(28%); opacity: 0; } }
+
+/* Glass controls */
+.btn-primary {
+  background: var(--accent); color: var(--accent-fg); border-color: color-mix(in oklab, var(--accent) 70%, white);
+  box-shadow: 0 12px 34px -14px color-mix(in oklab, var(--accent) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.32);
+}
+.btn-primary:hover { background: color-mix(in oklab, var(--accent) 88%, white); border-color: var(--accent); }
+.btn-secondary {
+  background: color-mix(in oklab, var(--glass-bg) 80%, transparent);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.input, .select, .textarea {
+  background: color-mix(in oklab, var(--glass-bg) 70%, transparent);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.tag { border-color: var(--glass-border); }
+.tag.accent { border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
+.habit-chip { background: color-mix(in oklab, var(--glass-bg) 74%, transparent); border-color: var(--glass-border); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.habit-chip[data-state="done"] { background: color-mix(in oklab, var(--success) 16%, var(--glass-bg)); border-color: color-mix(in oklab, var(--success) 44%, transparent); }
+.habit-chip[data-state="missed"] { background: color-mix(in oklab, var(--danger) 12%, var(--glass-bg)); border-color: color-mix(in oklab, var(--danger) 40%, transparent); }
+.chip { background: color-mix(in oklab, var(--glass-bg) 62%, transparent); border-color: var(--glass-border); }
+.empty { background: linear-gradient(135deg, var(--glass-hi), transparent 50%), var(--glass-bg); }
+
+/* Coloured measurement rows */
+.pulse-label { display: inline-flex; align-items: center; gap: 7px; }
+.pulse-label::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 10px color-mix(in oklab, currentColor 40%, transparent); }
+.pulse-row.tone-amber .pulse-label::before, .pulse-row.tone-amber .bar-fill { background: var(--tone-amber); }
+.pulse-row.tone-coral .pulse-label::before, .pulse-row.tone-coral .bar-fill { background: var(--tone-coral); }
+.pulse-row.tone-teal .pulse-label::before, .pulse-row.tone-teal .bar-fill { background: var(--tone-teal); }
+.pulse-row.tone-blue .pulse-label::before, .pulse-row.tone-blue .bar-fill { background: var(--tone-blue); }
+.pulse-row.tone-lime .pulse-label::before, .pulse-row.tone-lime .bar-fill { background: var(--tone-lime); }
+.pulse-row.tone-rose .pulse-label::before, .pulse-row.tone-rose .bar-fill { background: var(--tone-rose); }
+
+/* Glass dock */
+.mobile-nav {
+  background: color-mix(in oklab, var(--chrome-bg) 42%, transparent);
+  border-color: var(--glass-border); border-top-color: color-mix(in oklab, var(--text) 28%, transparent);
+  box-shadow: 0 18px 50px -20px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.14);
+}
+.mobile-nav [aria-current="page"] svg { color: var(--accent); filter: drop-shadow(0 0 10px color-mix(in oklab, var(--accent) 40%, transparent)); }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tonight-panel, .pulse-panel, .habits-panel, .training-rail, .card, .card-flat, .table-wrap, .plan-day, .ledger-rail, .lift-rail, .empty, .sidebar, .topbar, .mobile-nav, .dialog-panel { background: var(--surface); }
+}
+
+@media (max-width: 640px) {
+  .ambient-orb { filter: blur(70px); opacity: .32; }
+  .orb-c { opacity: .18; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb, .tonight-panel::after { animation: none !important; }
+}

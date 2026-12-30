@@ -127,12 +127,12 @@ async function PulseBlock({ date }: { date: string }) {
   const pulse = await getPulse(date)
   const target = (key: string) => pulse.sbd.targets[key] ?? null
   const rows = [
-    { label: 'Squat e1RM', value: pulse.sbd.squat, target: target('squat_e1rm_kg'), display: kg(pulse.sbd.squat), unit: 'kg', href: '/settings#squat_e1rm_kg' },
-    { label: 'Bench e1RM', value: pulse.sbd.bench, target: target('bench_e1rm_kg'), display: kg(pulse.sbd.bench), unit: 'kg', href: '/settings#bench_e1rm_kg' },
-    { label: 'Deadlift e1RM', value: pulse.sbd.deadlift, target: target('deadlift_e1rm_kg'), display: kg(pulse.sbd.deadlift), unit: 'kg', href: '/settings#deadlift_e1rm_kg' },
-    { label: 'Run this week', value: pulse.running.weekKm, target: target('weekly_run_km'), display: km(pulse.running.weekKm), unit: 'km', href: '/settings#weekly_run_km' },
-    { label: 'Spend this month', value: pulse.spend.month, target: pulse.spend.target, display: money(pulse.spend.month), unit: '₹', href: '/settings#monthly_spend_inr', ceiling: true },
-    { label: 'CSES solved', value: pulse.cses.solved, target: pulse.cses.targetSolved, display: `${pulse.cses.solved} / ${pulse.cses.total || '—'}`, unit: 'problems', href: '/settings#cses_solved_total' },
+    { label: 'Squat e1RM', value: pulse.sbd.squat, target: target('squat_e1rm_kg'), display: kg(pulse.sbd.squat), unit: 'kg', href: '/settings#squat_e1rm_kg', tone: 'amber' },
+    { label: 'Bench e1RM', value: pulse.sbd.bench, target: target('bench_e1rm_kg'), display: kg(pulse.sbd.bench), unit: 'kg', href: '/settings#bench_e1rm_kg', tone: 'coral' },
+    { label: 'Deadlift e1RM', value: pulse.sbd.deadlift, target: target('deadlift_e1rm_kg'), display: kg(pulse.sbd.deadlift), unit: 'kg', href: '/settings#deadlift_e1rm_kg', tone: 'teal' },
+    { label: 'Run this week', value: pulse.running.weekKm, target: target('weekly_run_km'), display: km(pulse.running.weekKm), unit: 'km', href: '/settings#weekly_run_km', tone: 'blue' },
+    { label: 'Spend this month', value: pulse.spend.month, target: pulse.spend.target, display: money(pulse.spend.month), unit: '₹', href: '/settings#monthly_spend_inr', ceiling: true, tone: 'rose' },
+    { label: 'CSES solved', value: pulse.cses.solved, target: pulse.cses.targetSolved, display: `${pulse.cses.solved} / ${pulse.cses.total || '—'}`, unit: 'problems', href: '/settings#cses_solved_total', tone: 'lime' },
   ]
   const set = rows.filter((r) => r.target !== null).length
   const visible = rows.filter((r) => r.target !== null || (r.value ?? 0) !== 0)
@@ -165,13 +165,13 @@ async function PulseBlock({ date }: { date: string }) {
   )
 }
 
-function PulseRow({ label, value, target, display, unit, href, ceiling = false }: {
-  label: string; value: number | null; target: number | null; display: string; unit: string; href: string; ceiling?: boolean
+function PulseRow({ label, value, target, display, unit, href, ceiling = false, tone }: {
+  label: string; value: number | null; target: number | null; display: string; unit: string; href: string; ceiling?: boolean; tone: string
 }) {
   const pctValue = target && target > 0 && value !== null ? value / target : 0
   const danger = ceiling && target !== null && value !== null && value > target
   return (
-    <div className={`pulse-row ${target === null ? 'no-target' : ''}`}>
+    <div className={`pulse-row tone-${tone} ${target === null ? 'no-target' : ''}`}>
       <div className="pulse-row-head">
         <span className="pulse-label">{label}</span>
         <span className="pulse-value mono">{display}</span>

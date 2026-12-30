@@ -26,6 +26,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeScript />
       </head>
       <body>
+        <div className="ambient" aria-hidden>
+          <span className="ambient-orb orb-a" />
+          <span className="ambient-orb orb-b" />
+          <span className="ambient-orb orb-c" />
+          <span className="ambient-grain" />
+        </div>
         {children}
         <Runtime />
       </body>
