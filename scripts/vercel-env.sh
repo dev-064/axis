@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TARGET="${1:-production}"
-SKIP="NEXT_PUBLIC_SITE_URL"
+SKIP="NEXT_PUBLIC_SITE_URL VERCEL_OIDC_TOKEN"
 
 command -v vercel >/dev/null 2>&1 || VERCEL="npx --yes vercel@latest"
 VERCEL="${VERCEL:-vercel}"
@@ -21,7 +21,7 @@ while IFS= read -r line; do
   value="${trimmed#*=}"
   name="$(printf '%s' "$name" | tr -d '[:space:]')"
   [ -n "$value" ] || continue
-  [ "$name" = "$SKIP" ] && { echo "skip   $name"; continue; }
+  case " $SKIP " in *" $name "*) echo "skip   $name"; continue ;; esac
   # Remove first, then add, so re-runs update instead of conflicting.
   $VERCEL env rm "$name" "$TARGET" --yes >/dev/null 2>&1 || true
   printf '%s' "$value" | $VERCEL env add "$name" "$TARGET" >/dev/null
