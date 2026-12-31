@@ -1,13 +1,14 @@
 import Link from 'next/link'
 import { ArrowRight, BookOpen, Check, Clock3, Layers } from 'lucide-react'
 import { getSkills } from '@/lib/data'
+import { TRACKS, SKILL_DOMAINS } from '@/lib/domain/skills'
 import { ProofForm } from '@/components/proof-form'
 import { SelectTask, SkipTask } from '@/components/skill-actions'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Skills' }
 
-const domainLabels: Record<string, string> = { hld: 'HLD & real systems', linux: 'Linux internals', ai_agents: 'Agentic systems from scratch' }
+const domainLabels: Record<string, string> = { hld: TRACKS.hld.name, linux: TRACKS.linux.name, ai_agents: TRACKS.ai_agents.name }
 
 export default async function SkillsPage() {
   const { active, queued, completed, counts } = await getSkills()
@@ -50,7 +51,7 @@ export default async function SkillsPage() {
       </section>
 
       <div className="grid-3">
-        {(['hld', 'linux', 'ai_agents'] as const).map((key) => (
+        {SKILL_DOMAINS.map((key) => (
           <Link key={key} href={`/skills/queue#${key}`} className="card" style={{ display: 'block' }}>
             <div className="row-between"><span className="metric-label">{domainLabels[key]}</span><Layers size={16} aria-hidden /></div>
             <div className="metric-l" style={{ marginTop: 10 }}>{counts[key]}</div>

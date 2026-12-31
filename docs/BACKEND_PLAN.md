@@ -465,7 +465,19 @@ Server:
 
 ### 9.4 Skills refill import
 
-Copy prompt (client, built from server data): domain, tier ceiling, hard negative list (all `topic_slug` + title for the domain), last 5 `go_deeper_tag`, target minutes, JSON-only rules.
+Copy prompt (client, built from server data): the track's own curriculum, its current unit, the unit's decomposition steps, the reader baseline, tier ceiling, hard negative list (all `topic_slug` + title for the domain), last 5 `go_deeper_tag`, target minutes, a per-domain reference-host allowlist, and JSON-only rules.
+
+Three tracks, three separate shapes — no shared content, and the prompt says so explicitly:
+
+| Track | Shape | One refill covers | Units |
+| --- | --- | --- | --- |
+| `hld` | top-down decomposition | one design problem, one task per component | WhatsApp, Instagram feed, Uber dispatch, payments ledger, file sync, video streaming, distributed cache, flash sales |
+| `linux` | one goal, cut into milestones | the next milestone of a container runtime | processes → shell → descriptors → memory → IPC → namespaces → cgroups → `mydocker run` |
+| `ai_agents` | ladder from zero | the next rung | model basics → embeddings → attention → API calls → evals → tools → retrieval → agent loop |
+
+Unit index = `floor((completed + active) / 8) + 1` per track, capped at 8. Slugs are prefixed `design-<n>-`, `linux-<n>-`, `agent-<n>-` so a batch is identifiable in the queue. HLD assumes prior vocabulary; Linux and Agentic systems state "zero prior knowledge, define every term".
+
+`reference_url` is mandatory — rows without an absolute http(s) URL are invalid, and unvetted hosts are accepted with a warning. Preview also probes each fresh link (`lib/integrations/links.ts`, 4 s timeout, 6 at a time) and labels it ok / unreachable / blocks checks; a probe never invalidates a row.
 
 Paste-back flow: extract → Zod → slug normalize → collide → preview (`N new / M duplicate / K invalid` + reasons) → commit. A failed or empty import never changes the existing queue.
 

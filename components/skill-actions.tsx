@@ -30,15 +30,15 @@ export function SkipTask({ id }: { id: string }) {
   )
 }
 
-export function RefillPanel({ domain, prompts, defaultTier = 3, defaultMinutes = 90 }: {
-  domain: string; prompts: Record<string, string>; defaultTier?: number; defaultMinutes?: number
+export function RefillPanel({ domain, prompts, stages, fixed = false, defaultTier = 3, defaultMinutes = 90 }: {
+  domain: string; prompts: Record<string, string>; stages?: Record<string, number>; fixed?: boolean; defaultTier?: number; defaultMinutes?: number
 }) {
   const [track, setTrack] = useState(domain)
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
   const [previewed, setPreviewed] = useState(false)
   const [pending, start] = useTransition()
-  const [state, setState] = useState<ActionResult<{ inserted: number; duplicates: number; invalid: number; candidates: number; rows: { title: string; slug: string; reason?: string }[] }> | null>(null)
+  const [state, setState] = useState<ActionResult<{ inserted: number; duplicates: number; invalid: number; candidates: number; rows: { title: string; slug: string; reason?: string; reference_url?: string | null; reference_status?: string }[] }> | null>(null)
   const candidateCount = state?.ok ? (state.data?.candidates ?? 0) : 0
 
   async function copy() {
@@ -58,20 +58,22 @@ export function RefillPanel({ domain, prompts, defaultTier = 3, defaultMinutes =
   return (
     <div className="card">
       <div className="section-head" style={{ marginBottom: 12 }}>
-        <h2 className="section-title">Refill a track</h2>
+        <h2 className="section-title">Refill this track</h2>
         <span className="small muted">No API key</span>
       </div>
       <p className="small muted" style={{ marginBottom: 12 }}>
         Copy the prompt into any web LLM, then paste the JSON array back. Nothing inserts until validation passes.
       </p>
       <div className="row wrap" style={{ marginBottom: 12 }}>
-        <label className="field" style={{ minWidth: 140 }}>
-          <span className="label">Track</span>
-          <select className="select" value={track} onChange={(e) => { setTrack(e.target.value); setPreviewed(false); setState(null) }}>
-            <option value="hld">HLD</option><option value="linux">Linux</option><option value="ai_agents">AI Agents</option>
-          </select>
-        </label>
-        <div className="field"><span className="label">Target</span><span className="chip">Tier ≤ {defaultTier} · {defaultMinutes} min</span></div>
+        {fixed ? null : (
+          <label className="field" style={{ minWidth: 140 }}>
+            <span className="label">Track</span>
+            <select className="select" value={track} onChange={(e) => { setTrack(e.target.value); setPreviewed(false); setState(null) }}>
+              <option value="hld">HLD</option><option value="linux">Linux</option><option value="ai_agents">AI Agents</option>
+            </select>
+          </label>
+        )}
+        <div className="field"><span className="label">Target</span><span className="chip">Stage {stages?.[track] ?? 1} · Tier ≤ {defaultTier} · {defaultMinutes} min</span></div>
         <button type="button" className="btn btn-secondary" onClick={copy} style={{ alignSelf: 'end' }}>
           {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}{copied ? 'Copied' : 'Copy prompt'}
         </button>
@@ -91,8 +93,23 @@ export function RefillPanel({ domain, prompts, defaultTier = 3, defaultMinutes =
           {state.ok && state.data?.rows?.length ? (
             <div className="table-wrap" style={{ marginTop: 10 }}>
               <table className="table">
-                <thead><tr><th>Title</th><th>Slug</th><th>Result</th></tr></thead>
-                <tbody>{state.data.rows.map((r) => <tr key={r.slug}><td>{r.title}</td><td className="mono">{r.slug}</td><td>{r.reason ?? 'valid'}</td></tr>)}</tbody>
+                <thead><tr><th>Title</th><th>Reference</th><th>Result</th></tr></thead>
+                <tbody>{state.data.rows.map((r) => (
+                  <tr key={r.slug}>
+                    <td>{r.title}</td>
+                    <td>
+                      {r.reference_url ? (
+                        <a className="mono small wrap-anywhere" href={r.reference_url} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
+                          {r.reference_url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 52)}
+                        </a>
+                      ) : <span className="small muted">none</span>}
+                      {r.reference_status && r.reference_status !== 'ok'
+                        ? <span className="small muted">{r.reference_status === 'dead' ? 'unreachable' : r.reference_status === 'blocked' ? 'blocks checks' : 'unchecked'}</span>
+                        : null}
+                    </td>
+                    <td>{r.reason ?? 'valid'}</td>
+                  </tr>
+                ))}</tbody>
               </table>
             </div>
           ) : null}

@@ -9,6 +9,7 @@ import { planNoteFor, planSlotsOf } from '@/lib/domain/plan'
 import { isValidLocalDate, todayLocal, weekStartOf, addDays } from '@/lib/domain/dates'
 import { parseAmount, parseLocalDate, rowHash } from '@/lib/domain/row-hash'
 import { parseSkillRows, type ImportRow } from '@/lib/domain/skills'
+import { probeLinks, type LinkStatus } from '@/lib/integrations/links'
 
 type ActionCode = 'invalid' | 'conflict' | 'forbidden' | 'failed'
 
@@ -360,7 +361,7 @@ export async function skipTask(id: string): Promise<ActionResult> {
   return { ok: true }
 }
 
-export async function importSkillTasks(domain: ImportRow['domain'], text: string, mode: 'preview' | 'commit' = 'commit'): Promise<ActionResult<{ inserted: number; duplicates: number; invalid: number; candidates: number; rows: { title: string; slug: string; reason?: string }[] }>> {
+export async function importSkillTasks(domain: ImportRow['domain'], text: string, mode: 'preview' | 'commit' = 'commit'): Promise<ActionResult<{ inserted: number; duplicates: number; invalid: number; candidates: number; rows: { title: string; slug: string; reason?: string; reference_url?: string | null; reference_status?: LinkStatus }[] }>> {
   if (!['hld', 'linux', 'ai_agents'].includes(domain)) return bad('Unknown track.')
   let parsed
   try { parsed = parseSkillRows(text, domain) } catch (err) {
@@ -384,7 +385,16 @@ export async function importSkillTasks(domain: ImportRow['domain'], text: string
   const fresh = unique.filter((r) => !existingSlugs.has(r.topic_slug))
   const invalid = parsed.length - valid.length
   const duplicates = valid.length - fresh.length
-  const previewRows = parsed.map((p) => ({ title: p.row?.title ?? '—', slug: p.slug, reason: p.reason ?? (p.row && existingSlugs.has(p.row.topic_slug) ? 'already in queue' : undefined) }))
+  const probed = mode === 'preview'
+    ? await probeLinks(fresh.map((r) => r.reference_url ?? '').filter(Boolean))
+    : new Map<string, LinkStatus>()
+  const previewRows = parsed.map((p) => ({
+    title: p.row?.title ?? '—',
+    slug: p.slug,
+    reason: p.reason ?? (p.row && existingSlugs.has(p.row.topic_slug) ? 'already in queue' : p.warning),
+    reference_url: p.row?.reference_url ?? null,
+    reference_status: p.row?.reference_url ? probed.get(p.row.reference_url) ?? 'unknown' : undefined,
+  }))
   if (mode === 'preview') {
     return {
       ok: true,

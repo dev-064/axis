@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { addDays, dayOfWeek, localDateOf, weekStartOf } from '@/lib/domain/dates'
 import { computePace } from '@/lib/domain/pace'
 import { e1rmOf, epley, riegel } from '@/lib/domain/e1rm'
-import { normalizeSlug, parseSkillRows, extractJsonArray, buildRefillPrompt } from '@/lib/domain/skills'
+import { normalizeSlug, parseSkillRows, extractJsonArray, buildRefillPrompt, stageOf } from '@/lib/domain/skills'
 import { parseAmount, parseLocalDate, rowHash } from '@/lib/domain/row-hash'
 import { parseGoalInput, formatGoalValue } from '@/lib/domain/goals'
 import { liftKeyForName } from '@/lib/domain/lifts'
@@ -86,20 +86,88 @@ describe('slugs and imports', () => {
     expect(parsed).toHaveLength(1)
   })
   it('rejects invalid rows with a reason', () => {
-    const rows = parseSkillRows('[{"title":"Good","implementation_goal":"Build it","tier":1,"estimated_minutes":90,"topic_slug":"Good"}]', 'hld')
+    const rows = parseSkillRows('[{"title":"Good","implementation_goal":"Build it","tier":1,"estimated_minutes":90,"topic_slug":"Good","reference_url":"https://man7.org/linux/man-pages/man2/epoll.2.html"}]', 'linux')
     expect(rows[0]?.row?.topic_slug).toBe('good')
     const rejected = parseSkillRows('[{"title":"No goal","tier":1,"estimated_minutes":90}]', 'hld')
     expect(rejected[0]?.row).toBeNull()
     expect(rejected[0]?.reason).toContain('implementation_goal')
-    const tooLong = parseSkillRows('[{"title":"Weekend project","implementation_goal":"Build a RAG system","tier":1,"estimated_minutes":180,"topic_slug":"rag"}]', 'ai_agents')
+    const tooLong = parseSkillRows('[{"title":"Weekend project","implementation_goal":"Build a RAG system","tier":1,"estimated_minutes":180,"topic_slug":"rag","reference_url":"https://arxiv.org/abs/2005.11401"}]', 'ai_agents')
     expect(tooLong[0]?.row).toBeNull()
     expect(tooLong[0]?.reason).toContain('30–90')
+  })
+  it('refuses a row without a reference link', () => {
+    const nullUrl = parseSkillRows('[{"title":"No source","implementation_goal":"Build it","tier":1,"estimated_minutes":60,"topic_slug":"no-source","reference_url":null}]', 'hld')
+    expect(nullUrl[0]?.row).toBeNull()
+    expect(nullUrl[0]?.reason).toContain('reference_url')
+    const missing = parseSkillRows('[{"title":"No source","implementation_goal":"Build it","tier":1,"estimated_minutes":60,"topic_slug":"no-source"}]', 'hld')
+    expect(missing[0]?.reason).toContain('reference_url')
+    const relative = parseSkillRows('[{"title":"Bad","implementation_goal":"Build it","tier":1,"estimated_minutes":60,"topic_slug":"bad","reference_url":"/docs/page"}]', 'hld')
+    expect(relative[0]?.reason).toContain('http')
+  })
+  it('flags a reference on an unvetted host but keeps the row', () => {
+    const rows = parseSkillRows('[{"title":"Blog read","implementation_goal":"Build it","tier":1,"estimated_minutes":60,"topic_slug":"blog-read","reference_url":"https://someblog.dev/posts/backpressure"}]', 'hld')
+    expect(rows[0]?.row?.reference_url).toBe('https://someblog.dev/posts/backpressure')
+    expect(rows[0]?.warning).toContain('someblog.dev')
   })
   it('builds a one-sitting refill prompt with hard negatives', () => {
     const prompt = buildRefillPrompt('hld', [{ topic_slug: 'rate-limits', title: 'Rate limits' }])
     expect(prompt).toContain('ONE-SITTING LIMIT: 45–90 minutes')
     expect(prompt).toContain('build a RAG system')
     expect(prompt).toContain('rate-limits')
+  })
+  it('writes a decomposition brief for HLD, not a syllabus', () => {
+    const done = Array.from({ length: 16 }, (_, i) => ({ topic_slug: `t${i}`, title: `T${i}`, domain: 'hld', status: 'completed' }))
+    const prompt = buildRefillPrompt('hld', done)
+    expect(prompt).toContain('THE DESIGN PROBLEM: Design Uber dispatch')
+    expect(prompt).toContain('COMPONENTS (fixed')
+    expect(prompt).toContain('geospatial index')
+    expect(prompt).toContain('design-3-')
+    expect(prompt).toContain('Do not explain what a load balancer is')
+    expect(prompt).not.toContain('CURRENT MILESTONE')
+    expect(prompt).not.toContain('CURRENT RUNG')
+  })
+  it('writes a goal-and-milestones brief for Linux, assuming nothing', () => {
+    const prompt = buildRefillPrompt('linux', [])
+    expect(prompt).toContain('THE GOAL: A container runtime you wrote yourself')
+    expect(prompt).toContain('CURRENT MILESTONE 1: Processes from the ground up')
+    expect(prompt).toContain('Assume zero prior knowledge')
+    expect(prompt).toContain('fork and waitpid')
+    expect(prompt).toContain('linux-1-')
+    expect(prompt).not.toContain('THE DESIGN PROBLEM')
+  })
+  it('writes a from-zero ladder brief for agentic systems', () => {
+    const prompt = buildRefillPrompt('ai_agents', [])
+    expect(prompt).toContain('CURRENT RUNG 1: What a language model actually does')
+    expect(prompt).toContain('LADDER:')
+    expect(prompt).toContain('byte-pair tokenizer')
+    expect(prompt).toContain('agent-1-')
+    expect(prompt).not.toContain('COMPONENTS (fixed')
+  })
+  it('never lets one track borrow another track material', () => {
+    const hld = buildRefillPrompt('hld', [])
+    const linux = buildRefillPrompt('linux', [])
+    const agents = buildRefillPrompt('ai_agents', [])
+    expect(hld).not.toContain('container runtime')
+    expect(hld).not.toContain('tokenizer')
+    expect(linux).not.toContain('Design WhatsApp')
+    expect(linux).not.toContain('cosine')
+    expect(agents).not.toContain('Design WhatsApp')
+    expect(agents).not.toContain('cgroups')
+  })
+  it('always demands a reference_url and never shows a null example', () => {
+    for (const d of ['hld', 'linux', 'ai_agents'] as const) {
+      const prompt = buildRefillPrompt(d, [])
+      expect(prompt).toContain('REFERENCE_URL — REQUIRED')
+      expect(prompt).toContain('Never invent a path')
+      expect(prompt).not.toContain('"reference_url":null')
+    }
+  })
+  it('advances stage per track and caps at the last stage', () => {
+    const mk = (n: number, domain: string) => Array.from({ length: n }, (_, i) => ({ topic_slug: `x${i}`, title: `X${i}`, domain, status: 'completed' }))
+    expect(stageOf(mk(7, 'linux'), 'linux')).toBe(1)
+    expect(stageOf(mk(8, 'linux'), 'linux')).toBe(2)
+    expect(stageOf(mk(200, 'linux'), 'linux')).toBe(8)
+    expect(stageOf(mk(200, 'linux'), 'hld')).toBe(1)
   })
 })
 
