@@ -83,21 +83,40 @@ export async function syncCses() {
     if (!tasks.length) throw new Error('parse returned 0 tasks')
 
     let inserted = 0; let updated = 0; let solved = 0
-    const { data: existingRows } = await service.from('cses_problems').select('id')
-    const existing = new Set((existingRows ?? []).map((r: { id: string }) => r.id))
-    for (const task of tasks) {
+    const { data: existingRows } = await service.from('cses_problems').select('id,section,title,url,sort_order')
+    const existing = new Map((existingRows ?? []).map((r: { id: string; section: string; title: string; url: string; sort_order: number }) => [r.id, r]))
+    const rows = tasks.map((task) => {
       if (task.solved) solved += 1
-      const { error } = await service.from('cses_problems').upsert({
-        id: task.id, section: task.section, title: task.title, url: task.url, sort_order: task.order,
-      }, { onConflict: 'id' })
-      if (error) throw new Error(error.message)
-      if (existing.has(task.id)) updated += 1; else inserted += 1
-      if (task.solved) {
-        const { data: latest } = await service.from('cses_attempts').select('status').eq('problem_id', task.id).order('created_at', { ascending: false }).limit(1).maybeSingle()
-        if (!latest || (latest as { status: string }).status === 'unsolved') {
-          const ins = await service.from('cses_attempts').insert({ problem_id: task.id, status: 'solved_independent', source: 'cses_sync', logged_at: todayLocal() })
-          if (ins.error) throw new Error(ins.error.message)
-        }
+      return { id: task.id, section: task.section, title: task.title, url: task.url, sort_order: task.order }
+    })
+    const changed = rows.filter((row) => {
+      const old = existing.get(row.id)
+      return !old || old.section !== row.section || old.title !== row.title || old.url !== row.url || old.sort_order !== row.sort_order
+    })
+    inserted = rows.filter((row) => !existing.has(row.id)).length
+    updated = changed.length - inserted
+    if (changed.length) {
+      const upsert = await service.from('cses_problems').upsert(changed, { onConflict: 'id' })
+      if (upsert.error) throw new Error(upsert.error.message)
+    }
+
+    const solvedIds = tasks.filter((t) => t.solved).map((t) => t.id)
+    if (solvedIds.length) {
+      const { data: attempts } = await service
+        .from('cses_attempts')
+        .select('problem_id,status,created_at')
+        .in('problem_id', solvedIds)
+        .order('created_at', { ascending: false })
+      const latest = new Map<string, string>()
+      for (const a of (attempts ?? []) as { problem_id: string; status: string }[]) {
+        if (!latest.has(a.problem_id)) latest.set(a.problem_id, a.status)
+      }
+      const fresh = solvedIds.filter((id) => !latest.has(id) || latest.get(id) === 'unsolved')
+      if (fresh.length) {
+        const ins = await service.from('cses_attempts').insert(
+          fresh.map((problem_id) => ({ problem_id, status: 'solved_independent', source: 'cses_sync', logged_at: todayLocal() })),
+        )
+        if (ins.error) throw new Error(ins.error.message)
       }
     }
     await service.from('sync_runs').update({ fetched: tasks.length, inserted, updated, status: 'ok', finished_at: new Date().toISOString() }).eq('id', runId)

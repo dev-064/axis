@@ -16,9 +16,9 @@ export type Metric = {
 }
 
 export const METRICS: Record<MetricKey, Metric> = {
-  squat_e1rm_kg: { key: 'squat_e1rm_kg', label: 'Squat e1RM', module: 'fitness', unit: 'kg', mode: 'floor', precision: 1, hint: 'Best estimated 1RM over the last 12 weeks.' },
-  bench_e1rm_kg: { key: 'bench_e1rm_kg', label: 'Bench e1RM', module: 'fitness', unit: 'kg', mode: 'floor', precision: 1, hint: 'Best estimated 1RM over the last 12 weeks.' },
-  deadlift_e1rm_kg: { key: 'deadlift_e1rm_kg', label: 'Deadlift e1RM', module: 'fitness', unit: 'kg', mode: 'floor', precision: 1, hint: 'Best estimated 1RM over the last 12 weeks.' },
+  squat_e1rm_kg: { key: 'squat_e1rm_kg', label: 'Squat e1RM', module: 'fitness', unit: 'kg', mode: 'floor', precision: 1, hint: 'Best estimated 1RM on record.' },
+  bench_e1rm_kg: { key: 'bench_e1rm_kg', label: 'Bench e1RM', module: 'fitness', unit: 'kg', mode: 'floor', precision: 1, hint: 'Best estimated 1RM on record.' },
+  deadlift_e1rm_kg: { key: 'deadlift_e1rm_kg', label: 'Deadlift e1RM', module: 'fitness', unit: 'kg', mode: 'floor', precision: 1, hint: 'Best estimated 1RM on record.' },
   weekly_run_km: { key: 'weekly_run_km', label: 'Weekly run', module: 'fitness', unit: 'km', mode: 'floor', precision: 2, hint: 'Distance logged in the current Monday–Sunday week.' },
   run_10k_seconds: { key: 'run_10k_seconds', label: '10K time', module: 'fitness', unit: 'seconds', mode: 'threshold', precision: 0, hint: 'Best recent effort, extrapolated with Riegel.' },
   run_hm_seconds: { key: 'run_hm_seconds', label: 'Half marathon', module: 'fitness', unit: 'seconds', mode: 'threshold', precision: 0, hint: 'Best recent effort, extrapolated with Riegel.' },

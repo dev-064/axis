@@ -5,8 +5,8 @@ export type Domain = 'hld' | 'linux' | 'ai_agents'
 export type TargetMap = Record<string, number | null>
 
 export type TrainingDay = {
-  slot: Slot | null
-  status: 'match' | 'planned' | 'unplanned' | 'rest' | 'not_planned'
+  slots: Slot[]
+  status: 'match' | 'partial' | 'planned' | 'unplanned' | 'rest' | 'not_planned'
   actual: string | null
 }
 

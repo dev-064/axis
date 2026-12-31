@@ -5,11 +5,12 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays, ChevronLeft, Code2, Dumbbell, Home, Layers, Menu, NotebookPen,
-  Settings, Wallet, X,
+  Settings, Target, Wallet, X,
 } from 'lucide-react'
 
 const mainNav = [
   { href: '/', label: 'Home', icon: Home },
+  { href: '/goals', label: '2027', icon: Target },
   { href: '/finance', label: 'Finance', icon: Wallet },
   { href: '/fitness', label: 'Fitness', icon: Dumbbell },
   { href: '/habits', label: 'Habits', icon: NotebookPen },
@@ -19,6 +20,7 @@ const mainNav = [
 ]
 
 const moreNav = [
+  { href: '/goals', label: '2027 resolutions', icon: Target },
   { href: '/finance', label: 'Finance', icon: Wallet },
   { href: '/cp', label: 'Competitive programming', icon: Code2 },
   { href: '/skills', label: 'Skills', icon: Layers },

@@ -70,17 +70,18 @@ export default async function HomePage() {
 
 async function TrainingBlock({ date }: { date: string }) {
   const training = await getTraining(date)
-  const statusWord = training.status === 'match' ? 'Matched' : training.status === 'planned' ? 'Planned' : training.status === 'unplanned' ? 'Unplanned' : training.status === 'rest' ? 'Rest' : 'Not planned'
-  const statusIcon = training.status === 'match' ? <Check size={14} aria-hidden /> : training.status === 'planned' ? <Clock3 size={14} aria-hidden /> : training.status === 'unplanned' ? <Sparkles size={14} aria-hidden /> : <Minus size={14} aria-hidden />
+  const statusWord = training.status === 'match' ? 'Matched' : training.status === 'partial' ? 'Partial' : training.status === 'planned' ? 'Planned' : training.status === 'unplanned' ? 'Unplanned' : training.status === 'rest' ? 'Rest' : 'Not planned'
+  const statusIcon = training.status === 'match' ? <Check size={14} aria-hidden /> : training.status === 'partial' ? <Clock3 size={14} aria-hidden /> : training.status === 'planned' ? <Clock3 size={14} aria-hidden /> : training.status === 'unplanned' ? <Sparkles size={14} aria-hidden /> : <Minus size={14} aria-hidden />
+  const slotText = training.slots.length ? training.slots.map((s) => slotLabels[s] ?? s).join(' + ') : 'No plan this week'
   return (
     <section className="training-rail" data-reveal>
       <span className="block-index mono">01</span>
       <span className="training-signal" aria-hidden />
       <span className="training-label">Training</span>
-      <span className="training-slot">{training.slot ? slotLabels[training.slot] : 'No plan this week'}</span>
-      {training.status !== 'not_planned' ? <span className={`status-chip ${training.status === 'match' ? 'good' : training.status === 'unplanned' ? 'warn' : ''}`}>{statusIcon}{statusWord}</span> : null}
+      <span className="training-slot">{slotText}</span>
+      {training.status !== 'not_planned' ? <span className={`status-chip ${training.status === 'match' ? 'good' : training.status === 'unplanned' || training.status === 'partial' ? 'warn' : ''}`}>{statusIcon}{statusWord}</span> : null}
       {training.actual ? <span className="training-actual">{training.actual}</span> : null}
-      <Link className="training-link" href="/fitness/planner">{training.slot ? 'Planner' : 'Plan this week'} <ArrowUpRight size={13} aria-hidden /></Link>
+      <Link className="training-link" href="/fitness/planner">{training.slots.length ? 'Planner' : 'Plan this week'} <ArrowUpRight size={13} aria-hidden /></Link>
     </section>
   )
 }

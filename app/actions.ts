@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
-import { METRICS, type MetricKey } from '@/lib/domain/metrics'
+import { METRICS, METRIC_KEYS, type MetricKey } from '@/lib/domain/metrics'
+import { parseGoalInput } from '@/lib/domain/goals'
+import { planNoteFor, planSlotsOf } from '@/lib/domain/plan'
 import { isValidLocalDate, todayLocal, weekStartOf, addDays } from '@/lib/domain/dates'
 import { parseAmount, parseLocalDate, rowHash } from '@/lib/domain/row-hash'
 import { parseSkillRows, type ImportRow } from '@/lib/domain/skills'
@@ -146,6 +148,39 @@ export async function deleteRun(id: string): Promise<ActionResult> {
   return { ok: true }
 }
 
+export async function togglePlanSlot(input: { weekStart: string; dayOfWeek: number; slot: string; enabled: boolean }): Promise<ActionResult> {
+  if (!isValidLocalDate(input.weekStart) || input.dayOfWeek < 1 || input.dayOfWeek > 7) return bad('That planner cell is not valid.')
+  if (!['gym_upper','gym_lower','run_easy','run_tempo','run_long','rest'].includes(input.slot)) return bad('Unknown slot.')
+  const supabase = await db()
+  if (!supabase) return bad('Your session expired.', 'forbidden')
+  const { data: beforeRows } = await supabase.from('plan_slots').select('slot,note').eq('week_start', input.weekStart).eq('day_of_week', input.dayOfWeek)
+  const current = [...new Set((beforeRows ?? []).flatMap((r: { slot: string; note: string | null }) => planSlotsOf(r)))]
+  let next = input.enabled
+    ? input.slot === 'rest' ? ['rest'] : [...current.filter((s) => s !== 'rest' && s !== input.slot), input.slot]
+    : current.filter((s) => s !== input.slot)
+  if (next.includes('rest') && next.length > 1) next = ['rest']
+  if (next.length > 1 && next.every((s) => s.startsWith('gym'))) next = next.slice(0, 1)
+  await supabase.from('plan_slots').delete().eq('week_start', input.weekStart).eq('day_of_week', input.dayOfWeek)
+  if (!next.length) {
+    refresh('/', '/fitness', '/fitness/planner')
+    return { ok: true }
+  }
+  const rows = next.map((slot) => ({ week_start: input.weekStart, day_of_week: input.dayOfWeek, slot, note: null, updated_at: new Date().toISOString() }))
+  const insert = await supabase.from('plan_slots').insert(rows)
+  if (insert.error) {
+    // Until the multi-slot migration is applied the table has one row per day.
+    // Keep every chosen slot in note so both sessions survive.
+    const primary = next.includes('gym_upper') ? 'gym_upper' : next.includes('gym_lower') ? 'gym_lower' : next[0]!
+    const fallback = await supabase.from('plan_slots').insert({
+      week_start: input.weekStart, day_of_week: input.dayOfWeek, slot: primary,
+      note: planNoteFor(next), updated_at: new Date().toISOString(),
+    })
+    if (fallback.error) return bad('The plan could not be saved.', 'failed')
+  }
+  refresh('/', '/fitness', '/fitness/planner')
+  return { ok: true }
+}
+
 export async function upsertPlanSlot(input: { weekStart: string; dayOfWeek: number; slot: string | null }): Promise<ActionResult> {
   if (!isValidLocalDate(input.weekStart) || input.dayOfWeek < 1 || input.dayOfWeek > 7) return bad('That planner cell is not valid.')
   const supabase = await db()
@@ -232,6 +267,28 @@ export async function archiveHolding(id: string): Promise<ActionResult> {
   if (error) return bad('The holding could not be archived.', 'failed')
   refresh('/finance')
   return { ok: true }
+}
+
+export async function saveYearGoals(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const supabase = await db()
+  if (!supabase) return bad('Your session expired.', 'forbidden')
+  const today = todayLocal()
+  const { data: currentRows } = await supabase.from('current_targets').select('metric_key,target_value')
+  const current = new Map<string, number | null>((currentRows ?? []).map((r: { metric_key: string; target_value: number | null }) => [r.metric_key, r.target_value]))
+  const rows: { metric_key: string; target_value: number | null; effective_from: string }[] = []
+  for (const key of METRIC_KEYS) {
+    const raw = String(formData.get(`target_${key}`) ?? '')
+    const parsed = parseGoalInput(METRICS[key].unit, raw)
+    if (parsed === 'invalid') return bad(`${METRICS[key].label} is not a valid value.`)
+    if (parsed === null && (current.get(key) ?? null) === null) continue
+    if (parsed !== null && current.get(key) === parsed) continue
+    rows.push({ metric_key: key, target_value: parsed, effective_from: today })
+  }
+  if (!rows.length) return { ok: true, message: 'No target changed.' }
+  const { error } = await supabase.from('targets').upsert(rows, { onConflict: 'metric_key,effective_from' })
+  if (error) return bad('The 2027 goals could not be saved.', 'failed')
+  refresh('/', '/settings', '/goals', '/fitness', '/finance', '/cp', '/habits')
+  return { ok: true, message: `${rows.length} ${rows.length === 1 ? 'target' : 'targets'} saved for 2027.` }
 }
 
 export async function setTarget(_prev: ActionResult, formData: FormData): Promise<ActionResult> {

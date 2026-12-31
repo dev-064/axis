@@ -5,6 +5,7 @@ import { addDays, dayOfWeek, todayLocal, weekStartOf } from '@/lib/domain/dates'
 import { dateLabel, duration, isStale, kg, km, pace, pct, relativeAge } from '@/lib/format'
 import { ProgressBar, Sparkline } from '@/components/charts'
 import { SyncButton } from '@/components/sync-button'
+import { WeeklyRunTarget } from '@/components/weekly-run-target'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Fitness' }
@@ -17,18 +18,26 @@ export default async function FitnessPage() {
   const [fitness, targets, lastSync] = await Promise.all([getFitness(today), getTargets(), getLastSync('lyfta')])
   const weekStart = weekStartOf(today)
   const stale = isStale(lastSync?.finished_at)
-  const plan = new Map(fitness.plan.map((p) => [p.day_of_week, p.slot]))
+  const plan = new Map<number, string[]>()
+  for (const p of fitness.plan) {
+    const list = plan.get(p.day_of_week) ?? []
+    list.push(p.slot)
+    plan.set(p.day_of_week, list)
+  }
   const workoutDays = new Set(fitness.workouts.map((w) => w.local_date))
   const runDays = new Set(fitness.runs.map((r) => r.local_date))
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
-  const planned = [...plan.values()].filter((s) => s !== 'rest').length
+  const planned = [...plan.values()].flat().filter((s) => s !== 'rest').length
   const done = weekDays.filter((d) => {
-    const slot = plan.get(dayOfWeek(d))
-    return slot && slot !== 'rest' && (workoutDays.has(d) || runDays.has(d))
+    const slots = plan.get(dayOfWeek(d)) ?? []
+    const gymPlan = slots.some((s) => s.startsWith('gym'))
+    const runPlan = slots.some((s) => s.startsWith('run'))
+    return (gymPlan && workoutDays.has(d)) || (runPlan && runDays.has(d))
   }).length
   const unplanned = weekDays.filter((d) => {
-    const slot = plan.get(dayOfWeek(d))
-    return (!slot || slot === 'rest') && (workoutDays.has(d) || runDays.has(d))
+    const slots = plan.get(dayOfWeek(d)) ?? []
+    const plannedHere = slots.some((s) => s !== 'rest')
+    return !plannedHere && (workoutDays.has(d) || runDays.has(d))
   }).length
 
   const weeks = Array.from({ length: 12 }, (_, i) => addDays(weekStart, (i - 11) * 7))
@@ -75,8 +84,9 @@ export default async function FitnessPage() {
         <section className="card">
           <div className="row-between"><span className="metric-label">Running</span><Link className="small muted" href="/fitness/runs">Log a run</Link></div>
           <div className="metric-l" style={{ marginTop: 10 }}>{km(fitness.weekKm)}</div>
-          <div className="small muted">this week · target {targets.weekly_run_km ? km(targets.weekly_run_km) : 'not set'}</div>
-          <div style={{ marginTop: 10 }}>{targets.weekly_run_km ? <ProgressBar pct={fitness.weekKm / targets.weekly_run_km} label="Weekly run distance" /> : <Link className="small muted" href="/settings#weekly_run_km">Set target</Link>}</div>
+          <div className="small muted">this week · {targets.weekly_run_km ? `${pct((fitness.weekKm / targets.weekly_run_km) * 100)} of ${km(targets.weekly_run_km)}` : 'no weekly target'}</div>
+          <div style={{ marginTop: 10 }}>{targets.weekly_run_km ? <ProgressBar pct={fitness.weekKm / targets.weekly_run_km} label="Weekly run distance" /> : null}</div>
+          <WeeklyRunTarget target={targets.weekly_run_km ?? null} />
           <div className="row wrap" style={{ marginTop: 14 }}>
             <span className="tag"><Timer size={12} aria-hidden /> 10K {duration(fitness.tenK)}</span>
             <span className="tag">HM {duration(fitness.half)}</span>
@@ -87,15 +97,25 @@ export default async function FitnessPage() {
           <div className="row-between"><span className="metric-label">Planned vs actual</span><span className="small muted">{planned} planned · {done} matched{unplanned ? ` · ${unplanned} unplanned` : ''}</span></div>
           <div className="list" style={{ marginTop: 8 }}>
             {weekDays.map((date) => {
-              const slot = plan.get(dayOfWeek(date)) ?? null
-              const actual = workoutDays.has(date) ? 'Gym' : runDays.has(date) ? 'Run' : null
-              const status = !slot ? (actual ? 'Unplanned' : '—') : slot === 'rest' ? (actual ? 'Unplanned' : 'Rest') : actual ? 'Match' : 'Missed'
+              const slots = plan.get(dayOfWeek(date)) ?? []
+              const active = slots.filter((s) => s !== 'rest')
+              const gymPlan = slots.some((s) => s.startsWith('gym'))
+              const runPlan = slots.some((s) => s.startsWith('run'))
+              const gymDone = workoutDays.has(date)
+              const runDone = runDays.has(date)
+              const actuals = [gymDone ? 'Gym' : null, runDone ? 'Run' : null].filter(Boolean) as string[]
+              const matched = (gymPlan && gymDone) || (runPlan && runDone)
+              const status = active.length === 0
+                ? (actuals.length ? 'Unplanned' : slots.includes('rest') ? 'Rest' : '—')
+                : matched
+                  ? (actuals.length < active.length ? 'Partial' : 'Match')
+                  : actuals.length ? 'Unplanned' : 'Missed'
               return (
                 <div key={date} className="list-row" style={{ minHeight: 40 }}>
                   <span className="mono small" style={{ width: 54 }}>{dateLabel(date).replace(',', '')}</span>
-                  <span className="small" style={{ flex: 1 }}>{slot ? slotLabels[slot] : 'No plan'}</span>
-                  <span className="small muted" style={{ flex: 1 }}>{actual ?? '—'}</span>
-                  <span className={`tag ${status === 'Match' ? 'success' : status === 'Unplanned' || status === 'Missed' ? 'danger' : ''}`}>{status}</span>
+                  <span className="small" style={{ flex: 1 }}>{slots.length ? slots.map((s) => slotLabels[s] ?? s).join(' + ') : 'No plan'}</span>
+                  <span className="small muted" style={{ flex: 1 }}>{actuals.join(' + ') || '—'}</span>
+                  <span className={`tag ${status === 'Match' ? 'success' : status === 'Partial' ? 'accent' : status === 'Unplanned' || status === 'Missed' ? 'danger' : ''}`}>{status}</span>
                 </div>
               )
             })}

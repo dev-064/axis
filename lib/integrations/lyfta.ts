@@ -1,6 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { addDays, localDateOf, todayLocal } from '@/lib/domain/dates'
 import { e1rmOf, toNum } from '@/lib/domain/e1rm'
+import { liftKeyForName } from '@/lib/domain/lifts'
 
 type LyftaSet = {
   id?: string; weight?: string | number | null; reps?: string | number | null; rir?: string | number | null
@@ -79,7 +80,7 @@ export async function syncLyfta(trigger: 'cron' | 'manual') {
       const sets: Record<string, unknown>[] = []
       for (const exercise of workout.exercises ?? []) {
         const exName = exercise.excercise_name ?? exercise.exercise_name ?? 'Unknown exercise'
-        await service.from('exercises').upsert({ exercise_id: exercise.exercise_id, name: exName }, { onConflict: 'exercise_id', ignoreDuplicates: true })
+        await service.from('exercises').upsert({ exercise_id: exercise.exercise_id, name: exName, lift_key: liftKeyForName(exName) }, { onConflict: 'exercise_id' })
         ;(exercise.sets ?? []).forEach((set, index) => {
           const completed = set.is_completed !== false
           sets.push({

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { addDays, dayOfWeek, localDateOf, weekStartOf } from '@/lib/domain/dates'
 import { computePace } from '@/lib/domain/pace'
 import { e1rmOf, epley, riegel } from '@/lib/domain/e1rm'
-import { normalizeSlug, parseSkillRows, extractJsonArray } from '@/lib/domain/skills'
+import { normalizeSlug, parseSkillRows, extractJsonArray, buildRefillPrompt } from '@/lib/domain/skills'
 import { parseAmount, parseLocalDate, rowHash } from '@/lib/domain/row-hash'
+import { parseGoalInput, formatGoalValue } from '@/lib/domain/goals'
+import { liftKeyForName } from '@/lib/domain/lifts'
 
 describe('IST dates', () => {
   it('buckets instants at the IST boundary', () => {
@@ -47,6 +49,32 @@ describe('e1RM and Riegel', () => {
   it('extrapolates a 10K', () => {
     expect(Math.round(riegel(1500, 5, 10))).toBe(3127)
   })
+  it('computes e1RM from logged Lyfta sets even when the export says incomplete', () => {
+    expect(e1rmOf({ weight: '60', reps: '6', is_completed: false })).toBe(72)
+    expect(e1rmOf({ weight: '0', reps: '10', is_completed: false })).toBeNull()
+  })
+  it('maps barbell lift names without stealing variations', () => {
+    expect(liftKeyForName('Bench Press')).toBe('bench')
+    expect(liftKeyForName('Incline Bench Press')).toBeNull()
+    expect(liftKeyForName('Full Squat')).toBe('squat')
+    expect(liftKeyForName('Front Squat')).toBeNull()
+    expect(liftKeyForName('Romanian Deadlift')).toBe('deadlift')
+  })
+})
+
+describe('2027 goals', () => {
+  it('parses clock and numeric targets', () => {
+    expect(parseGoalInput('seconds', '45:00')).toBe(2700)
+    expect(parseGoalInput('seconds', '1:45:00')).toBe(6300)
+    expect(parseGoalInput('inr', '₹1,50,000')).toBe(150000)
+    expect(parseGoalInput('kg', '')).toBeNull()
+    expect(parseGoalInput('kg', 'nope')).toBe('invalid')
+  })
+  it('formats targets for display', () => {
+    expect(formatGoalValue('seconds', 6300)).toBe('1:45:00')
+    expect(formatGoalValue('inr', 60000)).toContain('60,000')
+    expect(formatGoalValue('kg', 140)).toBe('140.0 kg')
+  })
 })
 
 describe('slugs and imports', () => {
@@ -63,6 +91,15 @@ describe('slugs and imports', () => {
     const rejected = parseSkillRows('[{"title":"No goal","tier":1,"estimated_minutes":90}]', 'hld')
     expect(rejected[0]?.row).toBeNull()
     expect(rejected[0]?.reason).toContain('implementation_goal')
+    const tooLong = parseSkillRows('[{"title":"Weekend project","implementation_goal":"Build a RAG system","tier":1,"estimated_minutes":180,"topic_slug":"rag"}]', 'ai_agents')
+    expect(tooLong[0]?.row).toBeNull()
+    expect(tooLong[0]?.reason).toContain('30–90')
+  })
+  it('builds a one-sitting refill prompt with hard negatives', () => {
+    const prompt = buildRefillPrompt('hld', [{ topic_slug: 'rate-limits', title: 'Rate limits' }])
+    expect(prompt).toContain('ONE-SITTING LIMIT: 45–90 minutes')
+    expect(prompt).toContain('build a RAG system')
+    expect(prompt).toContain('rate-limits')
   })
 })
 

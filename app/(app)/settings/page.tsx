@@ -1,9 +1,10 @@
-import { Download } from 'lucide-react'
+import Link from 'next/link'
+import { Download, Target } from 'lucide-react'
 import { getSettingsData } from '@/lib/data'
-import { METRICS, METRIC_KEYS } from '@/lib/domain/metrics'
 import { relativeAge } from '@/lib/format'
-import { AppearanceForm, TargetRow } from '@/components/settings-forms'
+import { AppearanceForm } from '@/components/settings-forms'
 import { SyncButton } from '@/components/sync-button'
+import { YearGoalsForm } from '@/components/year-goals-form'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Settings' }
@@ -12,26 +13,22 @@ export default async function SettingsPage() {
   const data = await getSettingsData()
   const last = (source: string) => data.syncs.find((s) => s.source === source)
   const lyfta = last('lyfta'); const cses = last('cses')
+  const currentTargets: Record<string, number | null> = {}
+  for (const t of data.targets) if (!(t.metric_key in currentTargets)) currentTargets[t.metric_key] = t.target_value
   return (
     <div className="page">
       <header className="page-head">
         <div>
-          <div className="eyebrow">Instrument setup</div>
-          <h1 className="page-title" style={{ marginTop: 4 }}>Settings</h1>
+          <div className="eyebrow">The year, configured</div>
+          <h1 className="page-title" style={{ marginTop: 4 }}>2027 goals</h1>
         </div>
-        <a className="btn btn-secondary" href="/api/export"><Download size={15} aria-hidden /> Export JSON</a>
+        <div className="row wrap">
+          <Link className="btn btn-secondary" href="/goals"><Target size={15} aria-hidden /> Open tracker</Link>
+          <a className="btn btn-secondary" href="/api/export"><Download size={15} aria-hidden /> Export JSON</a>
+        </div>
       </header>
 
-      <section id="targets">
-        <div className="section-head"><h2 className="section-title">Targets</h2><span className="small muted">Changing a target writes a dated row</span></div>
-        <p className="small muted" style={{ marginTop: 8, maxWidth: '72ch' }}>Targets start empty. A value saved today applies from today; history keeps the target that was in force then. Retire a metric by saving an empty target.</p>
-        <div className="list" style={{ marginTop: 10 }}>
-          {METRIC_KEYS.map((key) => {
-            const history = data.targets.filter((t) => t.metric_key === key)
-            return <TargetRow key={key} metric={METRICS[key]} current={history[0] ?? null} history={history} />
-          })}
-        </div>
-      </section>
+      <YearGoalsForm targets={currentTargets} />
 
       <section id="integrations">
         <div className="section-head"><h2 className="section-title">Integrations</h2><span className="small muted">Secrets live server-side</span></div>

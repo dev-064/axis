@@ -5,7 +5,9 @@ export function epley(weight: number, reps: number): number {
 export function e1rmOf(set: { weight?: number | string | null; reps?: number | string | null; is_completed?: boolean | null }): number | null {
   const weight = toNum(set.weight)
   const reps = toNum(set.reps)
-  if (!set.is_completed || weight === null || reps === null) return null
+  // Lyfta's export marks logged sets as is_completed:false even when the set exists.
+  // Trust the recorded weight/reps; planned empty sets have no weight.
+  if (weight === null || reps === null) return null
   if (weight <= 0 || reps < 1 || reps > 12) return null
   return Math.round(epley(weight, reps) * 100) / 100
 }

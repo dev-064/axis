@@ -4,6 +4,7 @@ import { computePace } from '@/lib/domain/pace'
 import { METRICS } from '@/lib/domain/metrics'
 import { bestEstimates } from '@/lib/domain/e1rm'
 import type { HomeHabit, HomePulse, HomeTask, TargetMap, TrainingDay } from '@/lib/types'
+import { planSlotsOf } from '@/lib/domain/plan'
 
 function rows<T>(res: { data: unknown; error: unknown }): T[] {
   if (res.error || !res.data) return []
@@ -20,20 +21,25 @@ export async function getTraining(localDate: string): Promise<TrainingDay> {
   const week = weekStartOf(localDate)
   const dow = dayOfWeek(localDate)
   const [slotRes, gymRes, runRes] = await Promise.all([
-    supabase.from('plan_slots').select('slot').eq('week_start', week).eq('day_of_week', dow).maybeSingle(),
+    supabase.from('plan_slots').select('slot,note').eq('week_start', week).eq('day_of_week', dow),
     supabase.from('gym_workouts').select('title').eq('local_date', localDate).limit(1),
     supabase.from('runs').select('distance_km,duration_s').eq('local_date', localDate).limit(1),
   ])
-  const slot = (row<{ slot: string }>(slotRes)?.slot ?? null) as TrainingDay['slot']
+  const slots = [...new Set(rows<{ slot: string; note: string | null }>(slotRes).flatMap((r) => planSlotsOf(r)))] as TrainingDay['slots']
   const gym = rows<{ title: string | null }>(gymRes)[0]
   const run = rows<{ distance_km: number; duration_s: number }>(runRes)[0]
-  const actual = gym?.title ?? (run ? `${run.distance_km} km run` : null)
-  if (!slot) return { slot: null, status: actual ? 'unplanned' : 'not_planned', actual }
-  if (slot === 'rest') return { slot, status: actual ? 'unplanned' : 'rest', actual }
-  const matched = slot.startsWith('gym') ? Boolean(gym) : Boolean(run)
-  if (matched) return { slot, status: 'match', actual }
-  if (actual) return { slot, status: 'unplanned', actual }
-  return { slot, status: 'planned', actual: null }
+  const actualParts = [gym ? (gym.title ?? 'Gym session') : null, run ? `${run.distance_km} km run` : null].filter(Boolean) as string[]
+  const actual = actualParts.length ? actualParts.join(' + ') : null
+  if (!slots.length) return { slots: [], status: actual ? 'unplanned' : 'not_planned', actual }
+  if (slots.every((s) => s === 'rest')) return { slots, status: actual ? 'unplanned' : 'rest', actual }
+  const gymPlan = slots.some((s) => s.startsWith('gym'))
+  const runPlan = slots.some((s) => s.startsWith('run'))
+  const plannedCount = Number(gymPlan) + Number(runPlan)
+  const matchedCount = Number(gymPlan && Boolean(gym)) + Number(runPlan && Boolean(run))
+  if (matchedCount === plannedCount) return { slots, status: 'match', actual }
+  if (matchedCount > 0) return { slots, status: 'partial', actual }
+  if (actual) return { slots, status: 'unplanned', actual }
+  return { slots, status: 'planned', actual: null }
 }
 
 export async function getHomeTask(): Promise<{ active: HomeTask | null; queued: number; next: HomeTask | null }> {
@@ -80,13 +86,11 @@ export async function getPulse(localDate: string): Promise<HomePulse> {
   const weekEnd = weekEndOf(localDate)
   const monthStart = monthStartOf(localDate)
   const monthEnd = monthEndOf(localDate)
-  const twelveWeeksAgo = addDays(localDate, -84)
-  const eightWeeksAgo = addDays(localDate, -56)
   const targets = await getTargets()
 
   const [setsRes, runsRes, spendsRes, txRes, problemsRes, attemptsRes] = await Promise.all([
-    supabase.from('gym_sets').select('e1rm, exercises!inner(lift_key), gym_workouts!inner(local_date)').not('e1rm', 'is', null).gte('gym_workouts.local_date', twelveWeeksAgo),
-    supabase.from('runs').select('distance_km,duration_s,local_date').gte('local_date', eightWeeksAgo).order('local_date', { ascending: false }),
+    supabase.from('gym_sets').select('e1rm, exercises!inner(lift_key), gym_workouts!inner(local_date)').not('e1rm', 'is', null).limit(5000),
+    supabase.from('runs').select('distance_km,duration_s,local_date').order('local_date', { ascending: false }).limit(2000),
     supabase.from('finance_accounts').select('id').eq('kind', 'spends').limit(1).maybeSingle(),
     supabase.from('finance_transactions').select('amount').gte('local_date', monthStart).lte('local_date', monthEnd),
     supabase.from('cses_problems').select('id,section'),
@@ -188,9 +192,8 @@ export async function getFitness(localDate: string) {
   const supabase = await createClient()
   const weekStart = weekStartOf(localDate)
   const weekEnd = weekEndOf(localDate)
-  const twelveWeeksAgo = addDays(localDate, -84)
   const [setsRes, runsRes, planRes, workoutsRes] = await Promise.all([
-    supabase.from('gym_sets').select('e1rm,reps,weight,is_completed,exercises!inner(lift_key),gym_workouts!inner(local_date)').gte('gym_workouts.local_date', twelveWeeksAgo),
+    supabase.from('gym_sets').select('e1rm,reps,weight,is_completed,exercises!inner(lift_key),gym_workouts!inner(local_date)').not('e1rm', 'is', null).limit(5000),
     supabase.from('runs').select('*').gte('local_date', addDays(localDate, -56)).order('local_date', { ascending: false }),
     supabase.from('plan_slots').select('*').eq('week_start', weekStart).order('day_of_week'),
     supabase.from('gym_workouts').select('local_date,title').gte('local_date', weekStart).lte('local_date', weekEnd),
@@ -222,7 +225,7 @@ export async function getFitness(localDate: string) {
     half: bestEstimates(runs, 21.0975),
     sessions: new Set(workouts.map((w) => w.local_date)).size,
     workouts,
-    plan: rows<{ week_start: string; day_of_week: number; slot: string; note: string | null }>(planRes),
+    plan: rows<{ week_start: string; day_of_week: number; slot: string; note: string | null }>(planRes).flatMap((p) => planSlotsOf(p).map((slot) => ({ ...p, slot }))),
   }
 }
 
@@ -383,4 +386,65 @@ export async function getAccounts() {
   const supabase = await createClient()
   const res = await supabase.from('finance_accounts').select('id,name,kind').eq('archived', false).order('created_at')
   return rows<{ id: string; name: string; kind: string }>(res)
+}
+
+
+export type GoalMetric = {
+  key: string
+  label: string
+  group: string
+  tone: string
+  current: number | null
+  target: number | null
+  unit: 'kg' | 'km' | 'seconds' | 'count' | 'inr' | 'pct'
+  mode: 'floor' | 'ceiling' | 'threshold'
+  precision: number
+  pct: number
+  over: boolean
+  remaining: number | null
+  href: string
+}
+
+export async function getGoalBoard() {
+  const today = todayLocal()
+  const [pulse, finance, cp, skills, habits, fitness, targets] = await Promise.all([
+    getPulse(today), getFinance(today), getCP(), getSkills(), getHabitsPage(today), getFitness(today), getTargets(),
+  ])
+  const investments = finance.filter((a) => a.kind === 'investments').flatMap((a) => a.holdings)
+  const liquid = finance.flatMap((a) => a.holdings).filter((h) => h.asset_class === 'liquid')
+  const trip = finance.find((a) => a.kind === 'trip')
+  const adherenceLogs = habits.flatMap((h) => h.logs).filter((l) => l.local_date >= addDays(today, -30))
+  const adherenceDen = adherenceLogs.filter((l) => l.status !== 'skipped').length
+  const adherence = adherenceDen ? (adherenceLogs.filter((l) => l.status === 'done').length / adherenceDen) * 100 : 0
+
+  const rows: Omit<GoalMetric, 'pct' | 'over' | 'remaining'>[] = [
+    { key: 'squat_e1rm_kg', label: 'Squat e1RM', group: 'Strength', tone: 'amber', current: pulse.sbd.squat, target: targets.squat_e1rm_kg ?? null, unit: 'kg', mode: 'floor', precision: 1, href: '/settings#squat_e1rm_kg' },
+    { key: 'bench_e1rm_kg', label: 'Bench e1RM', group: 'Strength', tone: 'coral', current: pulse.sbd.bench, target: targets.bench_e1rm_kg ?? null, unit: 'kg', mode: 'floor', precision: 1, href: '/settings#bench_e1rm_kg' },
+    { key: 'deadlift_e1rm_kg', label: 'Deadlift e1RM', group: 'Strength', tone: 'teal', current: pulse.sbd.deadlift, target: targets.deadlift_e1rm_kg ?? null, unit: 'kg', mode: 'floor', precision: 1, href: '/settings#deadlift_e1rm_kg' },
+    { key: 'weekly_run_km', label: 'Weekly mileage', group: 'Running', tone: 'blue', current: pulse.running.weekKm, target: targets.weekly_run_km ?? null, unit: 'km', mode: 'floor', precision: 1, href: '/settings#weekly_run_km' },
+    { key: 'run_10k_seconds', label: '10K time', group: 'Running', tone: 'lime', current: pulse.running.tenK, target: targets.run_10k_seconds ?? null, unit: 'seconds', mode: 'threshold', precision: 0, href: '/settings#run_10k_seconds' },
+    { key: 'run_hm_seconds', label: 'Half marathon', group: 'Running', tone: 'rose', current: pulse.running.half, target: targets.run_hm_seconds ?? null, unit: 'seconds', mode: 'threshold', precision: 0, href: '/settings#run_hm_seconds' },
+    { key: 'gym_sessions_per_week', label: 'Gym sessions / week', group: 'Running', tone: 'teal', current: fitness.sessions, target: targets.gym_sessions_per_week ?? null, unit: 'count', mode: 'floor', precision: 0, href: '/settings#gym_sessions_per_week' },
+    { key: 'monthly_spend_inr', label: 'Monthly spend', group: 'Money', tone: 'coral', current: pulse.spend.month, target: targets.monthly_spend_inr ?? null, unit: 'inr', mode: 'ceiling', precision: 0, href: '/settings#monthly_spend_inr' },
+    { key: 'trip_fund_inr', label: 'Trip fund', group: 'Money', tone: 'amber', current: trip?.balance ?? null, target: targets.trip_fund_inr ?? null, unit: 'inr', mode: 'floor', precision: 0, href: '/settings#trip_fund_inr' },
+    { key: 'investments_inr', label: 'Investments / savings', group: 'Money', tone: 'blue', current: investments.reduce((n, h) => n + Number(h.value), 0), target: targets.investments_inr ?? null, unit: 'inr', mode: 'floor', precision: 0, href: '/settings#investments_inr' },
+    { key: 'liquid_cash_inr', label: 'Liquid cash', group: 'Money', tone: 'teal', current: liquid.reduce((n, h) => n + Number(h.value), 0), target: targets.liquid_cash_inr ?? null, unit: 'inr', mode: 'floor', precision: 0, href: '/settings#liquid_cash_inr' },
+    { key: 'cses_solved_total', label: 'CSES problems', group: 'Code', tone: 'lime', current: cp.solved, target: targets.cses_solved_total ?? null, unit: 'count', mode: 'floor', precision: 0, href: '/settings#cses_solved_total' },
+    { key: 'cses_sections_complete', label: 'CSES sections', group: 'Code', tone: 'teal', current: cp.coreComplete, target: targets.cses_sections_complete ?? null, unit: 'count', mode: 'floor', precision: 0, href: '/settings#cses_sections_complete' },
+    { key: 'skills_tasks_completed', label: 'Builds shipped', group: 'Craft', tone: 'amber', current: skills.completed.length, target: targets.skills_tasks_completed ?? null, unit: 'count', mode: 'floor', precision: 0, href: '/settings#skills_tasks_completed' },
+    { key: 'habit_adherence_pct', label: 'Habit adherence', group: 'Habits', tone: 'coral', current: adherence, target: targets.habit_adherence_pct ?? null, unit: 'pct', mode: 'floor', precision: 0, href: '/settings#habit_adherence_pct' },
+  ]
+
+  const metrics: GoalMetric[] = rows.map((m) => {
+    const pct = m.target === null || m.current === null || m.target <= 0
+      ? 0
+      : m.mode === 'threshold' ? (m.current > 0 ? (m.target / m.current) * 100 : 0) : (m.current / m.target) * 100
+    const over = m.mode === 'ceiling' && m.current !== null && m.target !== null && m.current > m.target
+    const remaining = m.current === null || m.target === null ? null : m.mode === 'threshold' ? m.current - m.target : m.target - m.current
+    return { ...m, pct: Math.max(0, pct), over, remaining }
+  })
+  const setMetrics = metrics.filter((m) => m.target !== null)
+  const score = setMetrics.length ? Math.round(setMetrics.reduce((n, m) => n + Math.min(100, m.pct), 0) / setMetrics.length) : 0
+  const next = [...setMetrics].sort((a, b) => a.pct - b.pct)[0] ?? null
+  return { metrics, score, setCount: setMetrics.length, total: metrics.length, nextKey: next?.key ?? null, groups: [...new Set(metrics.map((m) => m.group))] }
 }
