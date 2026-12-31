@@ -165,7 +165,7 @@ export async function getFinance(localDate: string) {
   const accounts = rows<{ id: string; name: string; kind: string; opening_balance: number }>(accountsRes)
   const snaps = rows<{ account_id: string; as_of_date: string; balance: number }>(snapsRes)
   const txs = rows<{ account_id: string; amount: number; category: string | null; local_date: string; description: string | null }>(txRes)
-  const holdings = rows<{ id: string; account_id: string; name: string; asset_class: string; value: number; units: number | null }>(holdingsRes)
+  const holdings = rows<{ id: string; account_id: string; name: string; asset_class: string; value: number; units: number | null; as_of_date: string }>(holdingsRes)
   return accounts.map((a) => {
     const accountSnaps = snaps.filter((s) => s.account_id === a.id)
     const latest = accountSnaps[0]
@@ -179,8 +179,10 @@ export async function getFinance(localDate: string) {
       balance: latest ? Number(latest.balance) : null,
       asOf: latest?.as_of_date ?? null,
       delta: latest && prev ? Number(latest.balance) - Number(prev.balance) : null,
-      drift: latest && Math.abs(expected - Number(latest.balance)) > 1 ? expected - Number(latest.balance) : 0,
+      // Drift only means something when transactions exist to compare against.
+      drift: latest && accountTx.length > 0 && Math.abs(expected - Number(latest.balance)) > 1 ? expected - Number(latest.balance) : 0,
       txSum,
+      txCount: accountTx.length,
       monthSum: monthTx.reduce((sum, t) => sum + Number(t.amount), 0),
       holdings: holdings.filter((h) => h.account_id === a.id),
     }

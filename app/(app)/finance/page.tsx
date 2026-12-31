@@ -33,25 +33,40 @@ export default async function FinancePage() {
       <div className="ledger-rail">
         {accounts.map((a) => {
           const held = a.holdings.reduce((sum, h) => sum + Number(h.value), 0)
-          const invested = a.kind === 'investments' && a.holdings.length > 0
+          const invested = a.kind === 'investments'
+          const holdingAsOf = a.holdings.reduce<string | null>((latest, h) => (h.as_of_date && (!latest || h.as_of_date > latest) ? h.as_of_date : latest), null)
           return (
             <section key={a.id} className="ledger-cell">
-              <div className="row-between"><span className="metric-label">{a.name}</span>{a.drift ? <span className="tag danger"><CircleAlert size={11} aria-hidden /> Drift {money(Math.abs(a.drift))}</span> : null}</div>
-              <div className="metric-l" style={{ marginTop: 10 }}>{invested ? money(held) : a.balance === null ? 'No balance' : money(a.balance)}</div>
-              <div className="row small muted" style={{ marginTop: 4 }}>
-                {invested ? (
-                  <span>{a.holdings.length} {a.holdings.length === 1 ? 'holding' : 'holdings'} · marked to the value you entered</span>
-                ) : (
-                  <span>{a.asOf ? `as of ${dateLabel(a.asOf)}` : 'never reconciled'}</span>
-                )}
-                {!invested && a.delta !== null ? <span className={a.delta >= 0 ? 'tag success' : 'tag danger'}>{a.delta >= 0 ? <ArrowUpRight size={11} aria-hidden /> : <ArrowDownRight size={11} aria-hidden />}{money(Math.abs(a.delta))}</span> : null}
+              <div className="row-between">
+                <span className="metric-label">{a.name}</span>
+                {a.drift ? <span className="tag danger"><CircleAlert size={11} aria-hidden /> Drift {money(Math.abs(a.drift))}</span> : null}
               </div>
-              <div className="small muted" style={{ marginTop: 8 }}>
-                opening {money(a.opening_balance)} + txns {money(a.txSum)}
-                {invested && a.balance !== null ? ` · cash reconciled ${money(a.balance)}` : ''}
-              </div>
+
+              {invested ? (
+                <>
+                  <div className="metric-l" style={{ marginTop: 10 }}>{money(held)}</div>
+                  <div className="row small muted" style={{ marginTop: 4 }}>
+                    <span>{a.holdings.length} {a.holdings.length === 1 ? 'holding' : 'holdings'} · total of every line below{holdingAsOf ? ` · ${dateLabel(holdingAsOf)}` : ''}</span>
+                  </div>
+                  <div className="small muted" style={{ marginTop: 8 }}>The card is the sum of your holdings. It has no ledger of its own.</div>
+                </>
+              ) : (
+                <>
+                  <div className="metric-l" style={{ marginTop: 10 }}>{a.balance === null ? 'No balance' : money(a.balance)}</div>
+                  <div className="row small muted" style={{ marginTop: 4 }}>
+                    <span>{a.asOf ? `recorded ${dateLabel(a.asOf)}` : 'never recorded'}</span>
+                    {a.delta !== null ? <span className={a.delta >= 0 ? 'tag success' : 'tag danger'}>{a.delta >= 0 ? <ArrowUpRight size={11} aria-hidden /> : <ArrowDownRight size={11} aria-hidden />}{money(Math.abs(a.delta))}</span> : null}
+                  </div>
+                  <div className="small muted" style={{ marginTop: 8 }}>
+                    {a.txCount > 0
+                      ? `started at ${money(a.opening_balance)}, ${a.txCount} imported ${a.txCount === 1 ? 'transaction' : 'transactions'} moved it ${money(a.txSum)} → ${money(Number(a.opening_balance) + a.txSum)} expected`
+                      : 'no imported transactions yet, so the recorded balance is all there is'}
+                  </div>
+                </>
+              )}
+
               <div className="row" style={{ marginTop: 12 }}><BalanceButton account={a} /></div>
-              {a.drift ? <p className="small" style={{ color: 'var(--danger)', marginTop: 8 }}>opening + transactions ≠ latest snapshot. Reconcile; never auto-fix.</p> : null}
+              {a.drift ? <p className="small" style={{ color: 'var(--danger)', marginTop: 8 }}>Import is behind: expected {money(Number(a.opening_balance) + a.txSum)}, recorded {money(a.balance ?? 0)}. Re-import or correct the opening balance.</p> : null}
             </section>
           )
         })}
@@ -76,7 +91,7 @@ export default async function FinancePage() {
               <table className="table">
                 <thead><tr><th>Holding</th><th>Class</th><th className="right">Value</th><th className="right">Share</th><th>Updated</th><th /></tr></thead>
                 <tbody>{holdings.sort((a, b) => Number(b.value) - Number(a.value)).map((h) => (
-                  <tr key={h.id}><td>{h.name}<div className="small muted">{h.account}</div></td><td>{classes.find((c) => c.key === h.asset_class)?.label ?? h.asset_class}</td><td className="right mono">{money(Number(h.value))}</td><td className="right mono">{pct(total ? (Number(h.value) / total) * 100 : 0)}</td><td className="small muted">—</td><td><HoldingForm accountId={h.account_id} holding={{ id: h.id, name: h.name, asset_class: h.asset_class, value: Number(h.value), units: h.units }} /></td></tr>
+                  <tr key={h.id}><td>{h.name}<div className="small muted">{h.account}</div></td><td>{classes.find((c) => c.key === h.asset_class)?.label ?? h.asset_class}</td><td className="right mono">{money(Number(h.value))}</td><td className="right mono">{pct(total ? (Number(h.value) / total) * 100 : 0)}</td><td className="small muted">{dateLabel(h.as_of_date)}</td><td><HoldingForm accountId={h.account_id} holding={{ id: h.id, name: h.name, asset_class: h.asset_class, value: Number(h.value), units: h.units }} /></td></tr>
                 ))}</tbody>
               </table>
             </div>

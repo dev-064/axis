@@ -14,11 +14,15 @@ const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': '
 
 const owners = await (await fetch(`${db}/rest/v1/app_owner?select=email&limit=1`, { headers })).json()
 const email = owners[0].email
-const redirect = process.argv[2] || 'http://localhost:3000/auth/callback?next=%2Ffinance'
+const redirect = process.argv[2] || 'https://axis-snowy-nine.vercel.app/auth/callback?next=%2Ffinance'
 const res = await fetch(`${db}/auth/v1/admin/generate_link`, {
   method: 'POST',
   headers,
   body: JSON.stringify({ type: 'magiclink', email, redirect_to: redirect }),
 })
 const body = await res.json()
-console.log(res.status, body.action_link ?? JSON.stringify(body).slice(0, 300))
+if (!res.ok || !body.action_link) {
+  console.error('failed', res.status, JSON.stringify(body).slice(0, 300))
+  process.exit(1)
+}
+console.log(body.action_link)
