@@ -49,3 +49,7 @@ supabase/.temp
 .idea
 .vscode/*
 !.vscode/extensions.json
+
+# keep the template committed (vercel link appends a blanket .env* rule)
+.env*
+!.env.example
