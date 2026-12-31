@@ -9,7 +9,7 @@ import { Modal } from '@/components/modal'
 
 const initial: ActionResult = { ok: true }
 
-export function BalanceButton({ account }: { account: { id: string; name: string; balance: number | null } }) {
+export function BalanceButton({ account }: { account: { id: string; name: string; balance: number | null; opening_balance?: number } }) {
   const [open, setOpen] = useState(false)
   const [state, action, pending] = useActionState(addBalanceSnapshot, initial)
   return (
@@ -19,7 +19,12 @@ export function BalanceButton({ account }: { account: { id: string; name: string
         <div className="dialog-head"><h2 className="dialog-title">Update {account.name}</h2><button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close">×</button></div>
         <form action={action} className="form-grid">
           <input type="hidden" name="account_id" value={account.id} />
-          <label className="field"><span className="label">Balance (₹)</span><input className="input" type="number" step="0.01" name="balance" defaultValue={account.balance ?? ''} inputMode="decimal" required /></label>
+          <label className="field">
+            <span className="label">Opening balance (₹)</span>
+            <input className="input" type="number" step="0.01" name="opening_balance" defaultValue={account.opening_balance ?? 0} inputMode="decimal" />
+            <span className="help">What this account already held before you started importing. The ledger is opening + every transaction since.</span>
+          </label>
+          <label className="field"><span className="label">Reconciled balance (₹)</span><input className="input" type="number" step="0.01" name="balance" defaultValue={account.balance ?? ''} inputMode="decimal" required /></label>
           <label className="field"><span className="label">As of</span><input className="input" type="date" name="as_of_date" defaultValue={todayLocal()} required /></label>
           <label className="field"><span className="label">Note (optional)</span><input className="input" name="note" maxLength={200} /></label>
           <button className="btn btn-primary" disabled={pending}>{pending ? 'Saving…' : 'Save balance'}</button>

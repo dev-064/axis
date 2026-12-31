@@ -31,19 +31,30 @@ export default async function FinancePage() {
       </header>
 
       <div className="ledger-rail">
-        {accounts.map((a) => (
-          <section key={a.id} className="ledger-cell">
-            <div className="row-between"><span className="metric-label">{a.name}</span>{a.drift ? <span className="tag danger"><CircleAlert size={11} aria-hidden /> Drift {money(Math.abs(a.drift))}</span> : null}</div>
-            <div className="metric-l" style={{ marginTop: 10 }}>{a.balance === null ? 'No balance' : money(a.balance)}</div>
-            <div className="row small muted" style={{ marginTop: 4 }}>
-              <span>{a.asOf ? `as of ${dateLabel(a.asOf)}` : 'never reconciled'}</span>
-              {a.delta !== null ? <span className={a.delta >= 0 ? 'tag success' : 'tag danger'}>{a.delta >= 0 ? <ArrowUpRight size={11} aria-hidden /> : <ArrowDownRight size={11} aria-hidden />}{money(Math.abs(a.delta))}</span> : null}
-            </div>
-            <div className="small muted" style={{ marginTop: 8 }}>opening {money(a.opening_balance)} + txns {money(a.txSum)}</div>
-            <div className="row" style={{ marginTop: 12 }}><BalanceButton account={a} /></div>
-            {a.drift ? <p className="small" style={{ color: 'var(--danger)', marginTop: 8 }}>opening + transactions ≠ latest snapshot. Reconcile; never auto-fix.</p> : null}
-          </section>
-        ))}
+        {accounts.map((a) => {
+          const held = a.holdings.reduce((sum, h) => sum + Number(h.value), 0)
+          const invested = a.kind === 'investments' && a.holdings.length > 0
+          return (
+            <section key={a.id} className="ledger-cell">
+              <div className="row-between"><span className="metric-label">{a.name}</span>{a.drift ? <span className="tag danger"><CircleAlert size={11} aria-hidden /> Drift {money(Math.abs(a.drift))}</span> : null}</div>
+              <div className="metric-l" style={{ marginTop: 10 }}>{invested ? money(held) : a.balance === null ? 'No balance' : money(a.balance)}</div>
+              <div className="row small muted" style={{ marginTop: 4 }}>
+                {invested ? (
+                  <span>{a.holdings.length} {a.holdings.length === 1 ? 'holding' : 'holdings'} · marked to the value you entered</span>
+                ) : (
+                  <span>{a.asOf ? `as of ${dateLabel(a.asOf)}` : 'never reconciled'}</span>
+                )}
+                {!invested && a.delta !== null ? <span className={a.delta >= 0 ? 'tag success' : 'tag danger'}>{a.delta >= 0 ? <ArrowUpRight size={11} aria-hidden /> : <ArrowDownRight size={11} aria-hidden />}{money(Math.abs(a.delta))}</span> : null}
+              </div>
+              <div className="small muted" style={{ marginTop: 8 }}>
+                opening {money(a.opening_balance)} + txns {money(a.txSum)}
+                {invested && a.balance !== null ? ` · cash reconciled ${money(a.balance)}` : ''}
+              </div>
+              <div className="row" style={{ marginTop: 12 }}><BalanceButton account={a} /></div>
+              {a.drift ? <p className="small" style={{ color: 'var(--danger)', marginTop: 8 }}>opening + transactions ≠ latest snapshot. Reconcile; never auto-fix.</p> : null}
+            </section>
+          )
+        })}
       </div>
 
       <section>

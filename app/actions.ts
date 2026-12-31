@@ -222,11 +222,18 @@ export async function addBalanceSnapshot(_prev: ActionResult, formData: FormData
   const schema = z.object({
     account_id: z.string().uuid(), as_of_date: z.string().refine(isValidLocalDate),
     balance: z.coerce.number(), note: z.string().max(200).optional().nullable(),
+    opening_balance: z.union([z.literal(''), z.coerce.number()]).optional(),
   })
   const parsed = schema.safeParse(Object.fromEntries(formData))
   if (!parsed.success) return bad('Check the balance and date.')
   const supabase = await db()
   if (!supabase) return bad('Your session expired.', 'forbidden')
+  const opening = parsed.data.opening_balance
+  if (opening !== undefined && opening !== '') {
+    const { error: openingError } = await supabase.from('finance_accounts')
+      .update({ opening_balance: Number(opening) }).eq('id', parsed.data.account_id)
+    if (openingError) return bad('The opening balance could not be saved.', 'failed')
+  }
   const { error } = await supabase.from('finance_balance_snapshots').upsert({
     account_id: parsed.data.account_id, as_of_date: parsed.data.as_of_date,
     balance: parsed.data.balance, note: parsed.data.note || null,
