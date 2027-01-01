@@ -6,6 +6,7 @@ import { normalizeSlug, parseSkillRows, extractJsonArray, buildRefillPrompt, sta
 import { parseAmount, parseLocalDate, rowHash } from '@/lib/domain/row-hash'
 import { parseGoalInput, formatGoalValue } from '@/lib/domain/goals'
 import { liftKeyForName } from '@/lib/domain/lifts'
+import { summarizeSpend } from '@/lib/domain/spend'
 
 describe('IST dates', () => {
   it('buckets instants at the IST boundary', () => {
@@ -168,6 +169,31 @@ describe('slugs and imports', () => {
     expect(stageOf(mk(8, 'linux'), 'linux')).toBe(2)
     expect(stageOf(mk(200, 'linux'), 'linux')).toBe(8)
     expect(stageOf(mk(200, 'linux'), 'hld')).toBe(1)
+  })
+})
+
+describe('finman spends', () => {
+  it('sums the IST month and merges categories across users', () => {
+    const rows = [
+      { month: '2027-01', category: 'FOOD', spent: '1200.50' },
+      { month: '2027-01', category: 'FOOD', spent: 799.5 },
+      { month: '2027-01', category: 'TRANSPORT', spent: 340 },
+      { month: '2027-01', category: 'FOOD', spent: null },
+      { month: '2026-12', category: 'FOOD', spent: 5000 },
+    ]
+    const out = summarizeSpend(rows, '2027-01')
+    expect(out.total).toBe(2340)
+    expect(out.categories).toEqual([
+      { category: 'FOOD', amount: 2000 },
+      { category: 'TRANSPORT', amount: 340 },
+    ])
+  })
+  it('labels blank categories and tolerates an empty table', () => {
+    expect(summarizeSpend([{ month: '2027-01', category: '  ', spent: 10 }], '2027-01')).toEqual({
+      total: 10,
+      categories: [{ category: 'Uncategorised', amount: 10 }],
+    })
+    expect(summarizeSpend([], '2027-01')).toEqual({ total: 0, categories: [] })
   })
 })
 

@@ -560,7 +560,7 @@ create index on skill_tasks using gin (to_tsvector('english', coalesce(title,'')
 | `weekly_run_km` | Fitness | km | floor | Σ `runs.distance_km` in the current Mon–Sun week |
 | `run_10k_seconds` / `run_hm_seconds` | Fitness | seconds | threshold | best pace-derived estimate (Riegel from best recent run, not a single sample) |
 | `gym_sessions_per_week` | Fitness | count | floor | distinct `gym_workouts.local_date` in the week |
-| `monthly_spend_inr` | Finance | ₹ | ceiling | Σ `finance_transactions.amount` (outflow) for the calendar month on `Spends` |
+| `monthly_spend_inr` | Finance | ₹ | ceiling | Σ `finman_transactions` debits for the IST calendar month, read from the `finman_monthly_spend` view |
 | `trip_fund_inr` | Finance | ₹ | floor | latest `finance_balance_snapshots` on `Trip` |
 | `investments_inr` | Finance | ₹ | floor | Σ `finance_holdings.value` on `Investments` |
 | `liquid_cash_inr` | Finance | ₹ | floor | Σ holdings where `asset_class = 'liquid'` |

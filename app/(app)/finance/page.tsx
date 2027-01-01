@@ -102,7 +102,7 @@ export default async function FinancePage() {
 
       <section>
         <div className="section-head"><h2 className="section-title">Spend by category · {monthLabel}</h2><span className="small muted">{categories.reduce((s, c) => s + c.amount, 0) ? money(categories.reduce((s, c) => s + c.amount, 0)) : '—'}</span></div>
-        {categories.length === 0 ? <div className="empty" style={{ marginTop: 12 }}><div className="empty-title">No spends imported.</div><p>Import a bank CSV, or add transactions through the importer. Category totals are derived, never stored.</p></div> : (
+        {categories.length === 0 ? <div className="empty" style={{ marginTop: 12 }}><div className="empty-title">No spends logged yet.</div><p>The daily-spend app writes its ledger straight to Supabase; this breakdown follows it. CSV import still backfills old months and keeps account balances reconciled.</p></div> : (
           <div className="grid-2" style={{ marginTop: 14 }}>
             <div className="stack" style={{ gap: 10 }}>
               {categories.slice(0, 5).map((c) => <div key={c.category} className="stack" style={{ gap: 4 }}><div className="row-between small"><span>{c.category}</span><span className="mono">{money(c.amount)}</span></div><div className="bar"><div className="bar-fill" style={{ width: `${maxCategory ? (c.amount / maxCategory) * 100 : 0}%` }} /></div></div>)}

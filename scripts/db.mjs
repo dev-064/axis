@@ -19,6 +19,7 @@ const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': '
 const TABLES = [
   'app_owner', 'settings', 'targets', 'sync_runs',
   'finance_accounts', 'finance_balance_snapshots', 'finance_holdings', 'finance_import_batches', 'finance_transactions',
+  'finman_transactions',
   'exercises', 'gym_workouts', 'gym_sets', 'runs', 'plan_slots',
   'habits', 'habit_logs',
   'cses_problems', 'cses_attempts', 'contest_log',

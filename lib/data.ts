@@ -5,6 +5,7 @@ import { METRICS } from '@/lib/domain/metrics'
 import { bestEstimates } from '@/lib/domain/e1rm'
 import type { HomeHabit, HomePulse, HomeTask, TargetMap, TrainingDay } from '@/lib/types'
 import { planSlotsOf } from '@/lib/domain/plan'
+import { summarizeSpend, type SpendRow } from '@/lib/domain/spend'
 
 function rows<T>(res: { data: unknown; error: unknown }): T[] {
   if (res.error || !res.data) return []
@@ -88,11 +89,11 @@ export async function getPulse(localDate: string): Promise<HomePulse> {
   const monthEnd = monthEndOf(localDate)
   const targets = await getTargets()
 
-  const [setsRes, runsRes, spendsRes, txRes, problemsRes, attemptsRes] = await Promise.all([
+  const monthKey = monthStart.slice(0, 7)
+  const [setsRes, runsRes, spendRes, problemsRes, attemptsRes] = await Promise.all([
     supabase.from('gym_sets').select('e1rm, exercises!inner(lift_key), gym_workouts!inner(local_date)').not('e1rm', 'is', null).limit(5000),
     supabase.from('runs').select('distance_km,duration_s,local_date').order('local_date', { ascending: false }).limit(2000),
-    supabase.from('finance_accounts').select('id').eq('kind', 'spends').limit(1).maybeSingle(),
-    supabase.from('finance_transactions').select('amount').gte('local_date', monthStart).lte('local_date', monthEnd),
+    supabase.from('finman_monthly_spend').select('month,category,spent').eq('month', monthKey),
     supabase.from('cses_problems').select('id,section'),
     supabase.from('cses_attempts').select('problem_id,status,logged_at,created_at').order('created_at', { ascending: false }),
   ])
@@ -110,10 +111,7 @@ export async function getPulse(localDate: string): Promise<HomePulse> {
   const tenK = bestEstimates(runs, 10)
   const half = bestEstimates(runs, 21.0975)
 
-  const spendsId = (row<{ id: string }>(spendsRes))?.id
-  const monthSpend = spendsId
-    ? rows<{ amount: number }>(txRes).filter((t) => Number(t.amount) < 0).reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0)
-    : 0
+  const monthSpend = summarizeSpend(rows<SpendRow>(spendRes), monthKey).total
 
   const problems = rows<{ id: string; section: string }>(problemsRes)
   const latest = new Map<string, string>()
@@ -354,7 +352,7 @@ export async function getSettingsData() {
 
 export async function getExportData() {
   const supabase = await createClient()
-  const tables = ['settings','targets','sync_runs','finance_accounts','finance_balance_snapshots','finance_holdings','finance_import_batches','finance_transactions','exercises','gym_workouts','gym_sets','runs','plan_slots','habits','habit_logs','cses_problems','cses_attempts','contest_log','skill_tasks']
+  const tables = ['settings','targets','sync_runs','finance_accounts','finance_balance_snapshots','finance_holdings','finance_import_batches','finance_transactions','finman_transactions','exercises','gym_workouts','gym_sets','runs','plan_slots','habits','habit_logs','cses_problems','cses_attempts','contest_log','skill_tasks']
   const out: Record<string, unknown> = { exported_at: new Date().toISOString() }
   for (const table of tables) {
     const res = await supabase.from(table).select('*')
@@ -373,15 +371,9 @@ export async function getLastSync(source: string) {
 
 export async function getFinanceCategories(localDate: string) {
   const supabase = await createClient()
-  const start = monthStartOf(localDate)
-  const end = monthEndOf(localDate)
-  const res = await supabase.from('finance_transactions').select('category,amount').gte('local_date', start).lte('local_date', end).lt('amount', 0)
-  const map = new Map<string, number>()
-  for (const r of rows<{ category: string | null; amount: number }>(res)) {
-    const key = r.category?.trim() || 'Uncategorised'
-    map.set(key, (map.get(key) ?? 0) + Math.abs(Number(r.amount)))
-  }
-  return [...map.entries()].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount)
+  const month = monthStartOf(localDate).slice(0, 7)
+  const res = await supabase.from('finman_monthly_spend').select('month,category,spent').eq('month', month)
+  return summarizeSpend(rows<SpendRow>(res), month).categories
 }
 
 export async function getAccounts() {

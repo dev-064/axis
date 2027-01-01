@@ -23,7 +23,7 @@ export const METRICS: Record<MetricKey, Metric> = {
   run_10k_seconds: { key: 'run_10k_seconds', label: '10K time', module: 'fitness', unit: 'seconds', mode: 'threshold', precision: 0, hint: 'Best recent effort, extrapolated with Riegel.' },
   run_hm_seconds: { key: 'run_hm_seconds', label: 'Half marathon', module: 'fitness', unit: 'seconds', mode: 'threshold', precision: 0, hint: 'Best recent effort, extrapolated with Riegel.' },
   gym_sessions_per_week: { key: 'gym_sessions_per_week', label: 'Gym sessions', module: 'fitness', unit: 'count', mode: 'floor', precision: 0, hint: 'Distinct workout dates this week.' },
-  monthly_spend_inr: { key: 'monthly_spend_inr', label: 'Monthly spend', module: 'finance', unit: 'inr', mode: 'ceiling', precision: 0, hint: 'Outflow on the Spends ledger this month.' },
+  monthly_spend_inr: { key: 'monthly_spend_inr', label: 'Monthly spend', module: 'finance', unit: 'inr', mode: 'ceiling', precision: 0, hint: 'Debits logged by the daily-spend app this month (IST).' },
   trip_fund_inr: { key: 'trip_fund_inr', label: 'Trip fund', module: 'finance', unit: 'inr', mode: 'floor', precision: 0, hint: 'Latest reconciled Trip balance.' },
   investments_inr: { key: 'investments_inr', label: 'Investments', module: 'finance', unit: 'inr', mode: 'floor', precision: 0, hint: 'Sum of holdings marked Investments.' },
   liquid_cash_inr: { key: 'liquid_cash_inr', label: 'Liquid cash', module: 'finance', unit: 'inr', mode: 'floor', precision: 0, hint: 'Holdings in the liquid asset class.' },
