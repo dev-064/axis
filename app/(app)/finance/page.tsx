@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import { ArrowDownRight, ArrowUpRight, CircleAlert, FileUp, Plus } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, CircleAlert } from 'lucide-react'
 import { getFinance, getFinanceCategories } from '@/lib/data'
 import { todayLocal } from '@/lib/domain/dates'
 import { dateLabel, money, pct } from '@/lib/format'
@@ -27,7 +26,6 @@ export default async function FinancePage() {
           <div className="eyebrow">Money · {monthLabel}</div>
           <h1 className="page-title" style={{ marginTop: 4 }}>Finance</h1>
         </div>
-        <Link className="btn btn-primary" href="/finance/import"><FileUp size={15} aria-hidden /> Import CSV</Link>
       </header>
 
       <div className="ledger-rail">
@@ -59,14 +57,14 @@ export default async function FinancePage() {
                   </div>
                   <div className="small muted" style={{ marginTop: 8 }}>
                     {a.txCount > 0
-                      ? `started at ${money(a.opening_balance)}, ${a.txCount} imported ${a.txCount === 1 ? 'transaction' : 'transactions'} moved it ${money(a.txSum)} → ${money(Number(a.opening_balance) + a.txSum)} expected`
-                      : 'no imported transactions yet, so the recorded balance is all there is'}
+                      ? `started at ${money(a.opening_balance)}, ${a.txCount} ${a.txCount === 1 ? 'transaction' : 'transactions'} moved it ${money(a.txSum)} → ${money(Number(a.opening_balance) + a.txSum)} expected`
+                      : 'no transaction history, so the recorded balance is all there is'}
                   </div>
                 </>
               )}
 
               <div className="row" style={{ marginTop: 12 }}><BalanceButton account={a} /></div>
-              {a.drift ? <p className="small" style={{ color: 'var(--danger)', marginTop: 8 }}>Import is behind: expected {money(Number(a.opening_balance) + a.txSum)}, recorded {money(a.balance ?? 0)}. Re-import or correct the opening balance.</p> : null}
+              {a.drift ? <p className="small" style={{ color: 'var(--danger)', marginTop: 8 }}>Out of step: expected {money(Number(a.opening_balance) + a.txSum)}, recorded {money(a.balance ?? 0)}. Correct the opening balance.</p> : null}
             </section>
           )
         })}
@@ -102,7 +100,7 @@ export default async function FinancePage() {
 
       <section>
         <div className="section-head"><h2 className="section-title">Spend by category · {monthLabel}</h2><span className="small muted">{categories.reduce((s, c) => s + c.amount, 0) ? money(categories.reduce((s, c) => s + c.amount, 0)) : '—'}</span></div>
-        {categories.length === 0 ? <div className="empty" style={{ marginTop: 12 }}><div className="empty-title">No spends logged yet.</div><p>The daily-spend app writes its ledger straight to Supabase; this breakdown follows it. CSV import still backfills old months and keeps account balances reconciled.</p></div> : (
+        {categories.length === 0 ? <div className="empty" style={{ marginTop: 12 }}><div className="empty-title">No spends logged yet.</div><p>The daily-spend app writes its ledger straight to Supabase; this breakdown follows it.</p></div> : (
           <div className="grid-2" style={{ marginTop: 14 }}>
             <div className="stack" style={{ gap: 10 }}>
               {categories.slice(0, 5).map((c) => <div key={c.category} className="stack" style={{ gap: 4 }}><div className="row-between small"><span>{c.category}</span><span className="mono">{money(c.amount)}</span></div><div className="bar"><div className="bar-fill" style={{ width: `${maxCategory ? (c.amount / maxCategory) * 100 : 0}%` }} /></div></div>)}
@@ -113,11 +111,6 @@ export default async function FinancePage() {
           </div>
         )}
       </section>
-
-      <div className="row wrap">
-        <Link className="btn btn-secondary" href="/finance/import"><Plus size={15} aria-hidden /> Import another CSV</Link>
-        <span className="small muted">Re-importing the same file inserts zero rows.</span>
-      </div>
     </div>
   )
 }

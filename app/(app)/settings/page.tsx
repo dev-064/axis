@@ -64,11 +64,6 @@ export default async function SettingsPage() {
         <div className="card" style={{ marginTop: 12 }}><AppearanceForm theme={data.settings?.theme ?? 'system'} timezone={data.settings?.timezone ?? 'Asia/Kolkata'} /></div>
       </section>
 
-      <section>
-        <div className="section-head"><h2 className="section-title">CSV profiles</h2></div>
-        <p className="small muted" style={{ marginTop: 8 }}>Mapping is saved per import in the browser and on the batch record. Bank profiles are not a hidden dependency: the importer always shows the mapping step.</p>
-      </section>
-
       <p className="small muted">Timezone Asia/Kolkata · single owner · no analytics, no third-party scripts.</p>
     </div>
   )

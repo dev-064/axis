@@ -7,7 +7,6 @@ import { METRICS, METRIC_KEYS, type MetricKey } from '@/lib/domain/metrics'
 import { parseGoalInput } from '@/lib/domain/goals'
 import { planNoteFor, planSlotsOf } from '@/lib/domain/plan'
 import { isValidLocalDate, todayLocal, weekStartOf, addDays } from '@/lib/domain/dates'
-import { parseAmount, parseLocalDate, rowHash } from '@/lib/domain/row-hash'
 import { parseSkillRows, type ImportRow } from '@/lib/domain/skills'
 import { probeLinks, type LinkStatus } from '@/lib/integrations/links'
 
@@ -481,63 +480,4 @@ export async function updateSettings(_prev: ActionResult, formData: FormData): P
   if (error) return bad('Settings could not be saved.', 'failed')
   refresh('/settings', '/')
   return { ok: true, message: 'Settings saved.' }
-}
-
-export type FinanceImportRow = { date: string; amount: string | number; description?: string; category?: string }
-export async function previewFinanceImport(accountId: string, rows: FinanceImportRow[]): Promise<ActionResult<{ counts: { new: number; duplicate: number; invalid: number }; rows: { date: string; amount: number | null; description: string; category: string; status: string; reason?: string }[] }>> {
-  if (!z.string().uuid().safeParse(accountId).success) return bad('Choose a ledger.')
-  if (!Array.isArray(rows) || rows.length > 5000) return bad('Import at most 5,000 rows.')
-  const supabase = await db()
-  if (!supabase) return bad('Your session expired.', 'forbidden')
-  const existingRes = await supabase.from('finance_transactions').select('row_hash').eq('account_id', accountId)
-  const existing = new Set((existingRes.data ?? []).map((r: { row_hash: string }) => r.row_hash))
-  const occurrences = new Map<string, number>()
-  const classified: { date: string; amount: number | null; description: string; category: string; status: string; reason?: string }[] = []
-  let dupes = 0; let invalid = 0
-  for (const raw of rows) {
-    const date = parseLocalDate(raw.date)
-    const amount = parseAmount(raw.amount)
-    if (!date || amount === null) {
-      invalid += 1
-      classified.push({ date: raw.date, amount, description: String(raw.description ?? ''), category: String(raw.category ?? ''), status: 'Invalid', reason: !date ? 'date is not readable' : 'amount is not a number' })
-      continue
-    }
-    const key = `${date}|${amount}|${String(raw.description ?? '')}`
-    const occurrence = occurrences.get(key) ?? 0
-    occurrences.set(key, occurrence + 1)
-    const hash = rowHash(date, amount, accountId, String(raw.description ?? ''), occurrence)
-    const status = existing.has(hash) ? 'Duplicate' : 'New'
-    if (status === 'Duplicate') dupes += 1
-    classified.push({ date, amount, description: String(raw.description ?? ''), category: String(raw.category ?? ''), status, row_hash: hash } as never)
-  }
-  return { ok: true, data: { counts: { new: classified.filter((r) => r.status === 'New').length, duplicate: dupes, invalid }, rows: classified.slice(0, 50) } }
-}
-
-export async function commitFinanceImport(accountId: string, profile: string, filename: string, mapping: Record<string, string>, rows: FinanceImportRow[]): Promise<ActionResult<{ inserted: number; duplicates: number }>> {
-  if (!z.string().uuid().safeParse(accountId).success) return bad('Choose a ledger.')
-  if (!Array.isArray(rows) || rows.length > 5000) return bad('Import at most 5,000 rows.')
-  const supabase = await db()
-  if (!supabase) return bad('Your session expired.', 'forbidden')
-  const existingRes = await supabase.from('finance_transactions').select('row_hash').eq('account_id', accountId)
-  const existing = new Set((existingRes.data ?? []).map((r: { row_hash: string }) => r.row_hash))
-  const occurrences = new Map<string, number>()
-  const insert: { account_id: string; local_date: string; amount: number; category: string | null; description: string | null; row_hash: string }[] = []
-  for (const raw of rows) {
-    const date = parseLocalDate(raw.date); const amount = parseAmount(raw.amount)
-    if (!date || amount === null) continue
-    const key = `${date}|${amount}|${String(raw.description ?? '')}`
-    const occurrence = occurrences.get(key) ?? 0
-    occurrences.set(key, occurrence + 1)
-    const hash = rowHash(date, amount, accountId, String(raw.description ?? ''), occurrence)
-    if (existing.has(hash)) continue
-    insert.push({ account_id: accountId, local_date: date, amount, category: raw.category || null, description: raw.description || null, row_hash: hash })
-  }
-  if (!insert.length) return { ok: true, data: { inserted: 0, duplicates: rows.length }, message: '0 new — this file was already imported.' }
-  const { data, error } = await supabase.rpc('fn_commit_finance_import', {
-    payload: { account_id: accountId, profile, filename, mapping, rows: insert },
-  })
-  if (error) return bad('The import failed and rolled back. Nothing changed.', 'failed')
-  const result = data as { inserted: number; duplicates: number }
-  refresh('/', '/finance')
-  return { ok: true, data: { inserted: result.inserted, duplicates: result.duplicates }, message: `${result.inserted} new · ${result.duplicates} duplicate` }
 }

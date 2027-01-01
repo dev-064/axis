@@ -3,7 +3,6 @@ import { addDays, dayOfWeek, localDateOf, weekStartOf } from '@/lib/domain/dates
 import { computePace } from '@/lib/domain/pace'
 import { e1rmOf, epley, riegel } from '@/lib/domain/e1rm'
 import { normalizeSlug, parseSkillRows, extractJsonArray, buildRefillPrompt, stageOf } from '@/lib/domain/skills'
-import { parseAmount, parseLocalDate, rowHash } from '@/lib/domain/row-hash'
 import { parseGoalInput, formatGoalValue } from '@/lib/domain/goals'
 import { liftKeyForName } from '@/lib/domain/lifts'
 import { summarizeSpend } from '@/lib/domain/spend'
@@ -197,17 +196,3 @@ describe('finman spends', () => {
   })
 })
 
-describe('CSV rows', () => {
-  it('parses Indian amounts and dates', () => {
-    expect(parseAmount('₹1,50,000.00')).toBe(150000)
-    expect(parseAmount('(800)')).toBe(-800)
-    expect(parseLocalDate('28/12/2026')).toBe('2026-12-28')
-    expect(parseLocalDate('2026-12-28')).toBe('2026-12-28')
-  })
-  it('keeps identical rows while staying stable on re-import', () => {
-    const a = rowHash('2026-12-28', -50, 'account', 'Chai', 0)
-    const b = rowHash('2026-12-28', -50, 'account', 'Chai', 1)
-    expect(a).not.toBe(b)
-    expect(rowHash('2026-12-28', -50, 'account', ' chai ', 0)).toBe(a)
-  })
-})

@@ -376,12 +376,6 @@ export async function getFinanceCategories(localDate: string) {
   return summarizeSpend(rows<SpendRow>(res), month).categories
 }
 
-export async function getAccounts() {
-  const supabase = await createClient()
-  const res = await supabase.from('finance_accounts').select('id,name,kind').eq('archived', false).order('created_at')
-  return rows<{ id: string; name: string; kind: string }>(res)
-}
-
 
 export type GoalMetric = {
   key: string
